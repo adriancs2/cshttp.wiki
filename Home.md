@@ -2,7 +2,7 @@
 
 This document is the complete technical reference for cshttp. It covers both the envelope parser (RFC 9112) and the content toolkit (query strings, forms, multipart, cookies, response building), including full API surface, configuration options, specification coverage, and security considerations.
 
-For the project introduction and quick start, see the [README](../README.md).
+For the project introduction and quick start, see the [README](https://github.com/adriancs2/cshttp/tree/main).
 
 ---
 
