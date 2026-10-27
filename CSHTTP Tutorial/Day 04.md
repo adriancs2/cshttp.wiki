@@ -32,14 +32,14 @@ Whenever your web browser talks to a web server, every request includes an **HTT
 Up through Day 3, our `HandleContact()` method simply displayed one line of static text:
 
 ```csharp
-        static void HandleContact()
-        {
-            string content = @"
-                <h1>Contact</h1>
-                <p>Email us at hello@example.com</p>";
+static void HandleContact()
+{
+    string content = @"
+        <h1>Contact</h1>
+        <p>Email us at hello@example.com</p>";
 
-            RenderPage("Contact", content);
-        }
+    RenderPage("Contact", content);
+}
 ```
 
 Let's replace that static text with a real HTML contact form!
@@ -56,32 +56,32 @@ Let's design a form with three input fields:
 Notice that we set `method='post'` on the `<form>` tag:
 
 ```csharp
-        static void HandleContact()
-        {
-            string formContent = @"
-                <h1>Contact Us</h1>
-                <p>Send us a message below:</p>
-                <form action='/contact' method='post'>
-                    <div>
-                        <label>Your Name:</label><br />
-                        <input type='text' name='sender' required style='width: 300px;' />
-                    </div>
-                    <br />
-                    <div>
-                        <label>Email Address:</label><br />
-                        <input type='email' name='email' required style='width: 300px;' />
-                    </div>
-                    <br />
-                    <div>
-                        <label>Message:</label><br />
-                        <textarea name='message' rows='5' cols='40' required></textarea>
-                    </div>
-                    <br />
-                    <button type='submit'>Send Message</button>
-                </form>";
+static void HandleContact()
+{
+    string formContent = @"
+        <h1>Contact Us</h1>
+        <p>Send us a message below:</p>
+        <form action='/contact' method='post'>
+            <div>
+                <label>Your Name:</label><br />
+                <input type='text' name='sender' required style='width: 300px;' />
+            </div>
+            <br />
+            <div>
+                <label>Email Address:</label><br />
+                <input type='email' name='email' required style='width: 300px;' />
+            </div>
+            <br />
+            <div>
+                <label>Message:</label><br />
+                <textarea name='message' rows='5' cols='40' required></textarea>
+            </div>
+            <br />
+            <button type='submit'>Send Message</button>
+        </form>";
 
-            RenderPage("Contact", formContent);
-        }
+    RenderPage("Contact", formContent);
+}
 ```
 
 ### Quick HTML Tips in This Form:
@@ -106,20 +106,20 @@ Because `action='/contact'` points to the **exact same URL path** (`/contact`), 
 How does `HandleContact()` know which situation is happening? We check `Request.HttpMethod`!
 
 ```csharp
-        static void HandleContact()
-        {
-            if (Request.HttpMethod == "POST")
-            {
-                // Situation 2: The visitor clicked the Submit button!
-                return;
-            }
+static void HandleContact()
+{
+    if (Request.HttpMethod == "POST")
+    {
+        // Situation 2: The visitor clicked the Submit button!
+        return;
+    }
 
-            // Situation 1: Otherwise, it is a normal GET request (show the empty form)
-            string formContent = @"
-                ...
-            ";
-            RenderPage("Contact", formContent);
-        }
+    // Situation 1: Otherwise, it is a normal GET request (show the empty form)
+    string formContent = @"
+        ...
+    ";
+    RenderPage("Contact", formContent);
+}
 ```
 
 > **Why is there a `return;` inside the `if` block?**
@@ -147,55 +147,55 @@ string message = Request.Form["message"];
 Let's also print the message to our C# server console using `Console.WriteLine(...)` so you can watch messages arrive live in your terminal window, and then render a personalized "Thank You" page back to the visitor:
 
 ```csharp
-        static void HandleContact()
-        {
-            // If the user clicked the Submit button, the browser sends a POST request
-            if (Request.HttpMethod == "POST")
-            {
-                string senderName = Request.Form["sender"];
-                string email = Request.Form["email"];
-                string message = Request.Form["message"];
+static void HandleContact()
+{
+    // If the user clicked the Submit button, the browser sends a POST request
+    if (Request.HttpMethod == "POST")
+    {
+        string senderName = Request.Form["sender"];
+        string email = Request.Form["email"];
+        string message = Request.Form["message"];
 
-                // Print to the C# server console so you see it arrive live in your terminal!
-                Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
+        // Print to the C# server console so you see it arrive live in your terminal!
+        Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
 
-                string thankYouContent = $@"
-                    <h1>Thank You, {senderName}!</h1>
-                    <p>We received your message and will reply to <b>{email}</b> soon.</p>
-                    <div style='background: #f0f0f0; padding: 10px; border-radius: 4px;'>
-                        <i>""{message}""</i>
-                    </div>
-                    <p><a href='/contact'>Send another message</a></p>";
+        string thankYouContent = $@"
+            <h1>Thank You, {senderName}!</h1>
+            <p>We received your message and will reply to <b>{email}</b> soon.</p>
+            <div style='background: #f0f0f0; padding: 10px; border-radius: 4px;'>
+                <i>""{message}""</i>
+            </div>
+            <p><a href='/contact'>Send another message</a></p>";
 
-                RenderPage("Message Received", thankYouContent);
-                return;
-            }
+        RenderPage("Message Received", thankYouContent);
+        return;
+    }
 
-            // Otherwise, it's a GET request: Display the empty contact form
-            string formContent = @"
-                <h1>Contact Us</h1>
-                <p>Send us a message below:</p>
-                <form action='/contact' method='post'>
-                    <div>
-                        <label>Your Name:</label><br />
-                        <input type='text' name='sender' required style='width: 300px;' />
-                    </div>
-                    <br />
-                    <div>
-                        <label>Email Address:</label><br />
-                        <input type='email' name='email' required style='width: 300px;' />
-                    </div>
-                    <br />
-                    <div>
-                        <label>Message:</label><br />
-                        <textarea name='message' rows='5' cols='40' required></textarea>
-                    </div>
-                    <br />
-                    <button type='submit'>Send Message</button>
-                </form>";
+    // Otherwise, it's a GET request: Display the empty contact form
+    string formContent = @"
+        <h1>Contact Us</h1>
+        <p>Send us a message below:</p>
+        <form action='/contact' method='post'>
+            <div>
+                <label>Your Name:</label><br />
+                <input type='text' name='sender' required style='width: 300px;' />
+            </div>
+            <br />
+            <div>
+                <label>Email Address:</label><br />
+                <input type='email' name='email' required style='width: 300px;' />
+            </div>
+            <br />
+            <div>
+                <label>Message:</label><br />
+                <textarea name='message' rows='5' cols='40' required></textarea>
+            </div>
+            <br />
+            <button type='submit'>Send Message</button>
+        </form>";
 
-            RenderPage("Contact", formContent);
-        }
+    RenderPage("Contact", formContent);
+}
 ```
 
 ---

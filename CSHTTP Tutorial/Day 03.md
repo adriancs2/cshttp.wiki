@@ -47,39 +47,39 @@ First, let's add a new `/greet` page to the code we wrote at the end of Day 2.
 Inside `OnRequest()`, add `case "/greet":` to our `switch` statement so it calls `HandleGreet()`:
 
 ```csharp
-        static void OnRequest()
-        {
-            string path = Request.Path.ToLower();
+static void OnRequest()
+{
+    string path = Request.Path.ToLower();
 
-            switch (path)
-            {
-                case "/":
-                case "/home":
-                    HandleHome();
-                    break;
-                case "/greet":       // <-- NEW: Route /greet to HandleGreet()
-                    HandleGreet();
-                    break;
-                case "/about":
-                    HandleAbout();
-                    break;
-                case "/contact":
-                    HandleContact();
-                    break;
-                default:
-                    HandleNotFound();
-                    break;
-            }
-        }
+    switch (path)
+    {
+        case "/":
+        case "/home":
+            HandleHome();
+            break;
+        case "/greet":       // <-- NEW: Route /greet to HandleGreet()
+            HandleGreet();
+            break;
+        case "/about":
+            HandleAbout();
+            break;
+        case "/contact":
+            HandleContact();
+            break;
+        default:
+            HandleNotFound();
+            break;
+    }
+}
 ```
 
 ### Step 2: Add the "Greet" Link to `RenderPage()`
 Next, add `<a href='/greet'>Greet</a> |` to our `<nav>` bar inside `RenderPage()`. Because `RenderPage()` is our shared master template, this new link will immediately appear on every page:
 
 ```csharp
-        static void RenderPage(string title, string bodyContent)
-        {
-            string html = $@"
+static void RenderPage(string title, string bodyContent)
+{
+    string html = $@"
 <html>
     <head>
         <title>{title}</title>
@@ -102,8 +102,8 @@ Next, add `<a href='/greet'>Greet</a> |` to our `<nav>` bar inside `RenderPage()
     </body>
 </html>";
 
-            Response.Write(html);
-        }
+    Response.Write(html);
+}
 ```
 
 ---
@@ -127,16 +127,16 @@ What if a visitor just clicks the **Greet** link in the navigation menu (`/greet
  Let's write a simple version of `HandleGreet()` first to see how `Request.QueryString["name"]` works:
 
 ```csharp
-        static void HandleGreet()
-        {
-            string name = Request.QueryString["name"];
+static void HandleGreet()
+{
+    string name = Request.QueryString["name"];
 
-            string content = $@"
-                <h1>Interactive Greeting</h1>
-                <h2>Hello, {name}!</h2>";
+    string content = $@"
+        <h1>Interactive Greeting</h1>
+        <h2>Hello, {name}!</h2>";
 
-            RenderPage("Greet", content);
-        }
+    RenderPage("Greet", content);
+}
 ```
 
 ---
@@ -156,35 +156,35 @@ To make our page smarter, we can use C#'s built-in `string.IsNullOrEmpty(name)` 
 Let's update `HandleGreet()` with this `if / else` check:
 
 ```csharp
-        static void HandleGreet()
-        {
-            // 1. Read the "name" parameter from the URL (e.g. /greet?name=Alice)
-            string name = Request.QueryString["name"];
+static void HandleGreet()
+{
+    // 1. Read the "name" parameter from the URL (e.g. /greet?name=Alice)
+    string name = Request.QueryString["name"];
 
-            // 2. Decide what message to show using standard C# if/else
-            string greetingMessage = "";
+    // 2. Decide what message to show using standard C# if/else
+    string greetingMessage = "";
 
-            if (string.IsNullOrEmpty(name))
-            {
-                greetingMessage = "<p>Please enter your name, or try clicking a quick link below!</p>";
-            }
-            else
-            {
-                greetingMessage = $"<h2>Hello, {name}! Welcome to C# Web Development!</h2>";
-            }
+    if (string.IsNullOrEmpty(name))
+    {
+        greetingMessage = "<p>Please enter your name, or try clicking a quick link below!</p>";
+    }
+    else
+    {
+        greetingMessage = $"<h2>Hello, {name}! Welcome to C# Web Development!</h2>";
+    }
 
-            // 3. Display the greeting message and quick test links
-            string content = $@"
-                <h1>Interactive Greeting</h1>
-                {greetingMessage}
+    // 3. Display the greeting message and quick test links
+    string content = $@"
+        <h1>Interactive Greeting</h1>
+        {greetingMessage}
 
-                <p>Test query links directly: 
-                    <a href='/greet?name=Alice'>Greet Alice</a> | 
-                    <a href='/greet?name=Bob'>Greet Bob</a>
-                </p>";
+        <p>Test query links directly: 
+            <a href='/greet?name=Alice'>Greet Alice</a> | 
+            <a href='/greet?name=Bob'>Greet Bob</a>
+        </p>";
 
-            RenderPage("Greet", content);
-        }
+    RenderPage("Greet", content);
+}
 ```
 
 Try thinking through how those two links work:
@@ -225,41 +225,41 @@ Let's examine each important piece of this HTML form:
 Let's add this `<form>` directly into `HandleGreet()`:
 
 ```csharp
-        static void HandleGreet()
-        {
-            // 1. Read the "name" parameter from the URL (e.g. /greet?name=Alice)
-            string name = Request.QueryString["name"];
+static void HandleGreet()
+{
+    // 1. Read the "name" parameter from the URL (e.g. /greet?name=Alice)
+    string name = Request.QueryString["name"];
 
-            // 2. Decide what message to show using standard C# if/else
-            string greetingMessage = "";
+    // 2. Decide what message to show using standard C# if/else
+    string greetingMessage = "";
 
-            if (string.IsNullOrEmpty(name))
-            {
-                greetingMessage = "<p>Please enter your name below, or try clicking a quick link!</p>";
-            }
-            else
-            {
-                greetingMessage = $"<h2>Hello, {name}! Welcome to C# Web Development!</h2>";
-            }
+    if (string.IsNullOrEmpty(name))
+    {
+        greetingMessage = "<p>Please enter your name below, or try clicking a quick link!</p>";
+    }
+    else
+    {
+        greetingMessage = $"<h2>Hello, {name}! Welcome to C# Web Development!</h2>";
+    }
 
-            // 3. Render both the message AND the form so they can try again
-            string content = $@"
-                <h1>Interactive Greeting</h1>
-                {greetingMessage}
+    // 3. Render both the message AND the form so they can try again
+    string content = $@"
+        <h1>Interactive Greeting</h1>
+        {greetingMessage}
 
-                <form action='/greet' method='get'>
-                    <label>Your Name:</label>
-                    <input type='text' name='name' placeholder='Type your name...' />
-                    <button type='submit'>Say Hello</button>
-                </form>
+        <form action='/greet' method='get'>
+            <label>Your Name:</label>
+            <input type='text' name='name' placeholder='Type your name...' />
+            <button type='submit'>Say Hello</button>
+        </form>
 
-                <p>Or test query links directly: 
-                    <a href='/greet?name=Alice'>Greet Alice</a> | 
-                    <a href='/greet?name=Bob'>Greet Bob</a>
-                </p>";
+        <p>Or test query links directly: 
+            <a href='/greet?name=Alice'>Greet Alice</a> | 
+            <a href='/greet?name=Bob'>Greet Bob</a>
+        </p>";
 
-            RenderPage("Greet", content);
-        }
+    RenderPage("Greet", content);
+}
 ```
 
 ---

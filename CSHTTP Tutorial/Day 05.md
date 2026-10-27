@@ -56,44 +56,44 @@ Just like we did for `/greet` in Day 3, let's wire up `/guestbook` in two places
 
 ### Step 1: Add `case "/guestbook":` to `OnRequest()`
 ```csharp
-        static void OnRequest()
-        {
-            string path = Request.Path.ToLower();
+static void OnRequest()
+{
+    string path = Request.Path.ToLower();
 
-            switch (path)
-            {
-                case "/":
-                case "/home":
-                    HandleHome();
-                    break;
-                case "/guestbook":   // <-- NEW: Route /guestbook to HandleGuestbook()
-                    HandleGuestbook();
-                    break;
-                case "/greet":
-                    HandleGreet();
-                    break;
-                case "/about":
-                    HandleAbout();
-                    break;
-                case "/contact":
-                    HandleContact();
-                    break;
-                default:
-                    HandleNotFound();
-                    break;
-            }
-        }
+    switch (path)
+    {
+        case "/":
+        case "/home":
+            HandleHome();
+            break;
+        case "/guestbook":   // <-- NEW: Route /guestbook to HandleGuestbook()
+            HandleGuestbook();
+            break;
+        case "/greet":
+            HandleGreet();
+            break;
+        case "/about":
+            HandleAbout();
+            break;
+        case "/contact":
+            HandleContact();
+            break;
+        default:
+            HandleNotFound();
+            break;
+    }
+}
 ```
 
 ### Step 2: Add the Guestbook Link to `RenderPage()`
 ```csharp
-        <nav>
-            <a href='/'>Home</a> | 
-            <a href='/guestbook'>Guestbook</a> | 
-            <a href='/greet'>Greet</a> | 
-            <a href='/about'>About</a> | 
-            <a href='/contact'>Contact</a>
-        </nav>
+<nav>
+    <a href='/'>Home</a> | 
+    <a href='/guestbook'>Guestbook</a> | 
+    <a href='/greet'>Greet</a> | 
+    <a href='/about'>About</a> | 
+    <a href='/contact'>Contact</a>
+</nav>
 ```
 
 ---
@@ -117,27 +117,27 @@ Since our comments are stored in `guestbookEntries` (which will grow as users po
 Let's write the first version of `HandleGuestbook()` that loops through `guestbookEntries` and displays them on the page:
 
 ```csharp
-        static void HandleGuestbook()
-        {
-            // 1. Build the HTML list of all current comments using a loop
-            StringBuilder listHtml = new StringBuilder();
-            listHtml.Append("<ul>");
+static void HandleGuestbook()
+{
+    // 1. Build the HTML list of all current comments using a loop
+    StringBuilder listHtml = new StringBuilder();
+    listHtml.Append("<ul>");
 
-            foreach (string entry in guestbookEntries)
-            {
-                listHtml.Append($"<li style='margin-bottom: 8px;'>{entry}</li>");
-            }
+    foreach (string entry in guestbookEntries)
+    {
+        listHtml.Append($"<li style='margin-bottom: 8px;'>{entry}</li>");
+    }
 
-            listHtml.Append("</ul>");
+    listHtml.Append("</ul>");
 
-            // 2. Render the list of comments on the page
-            string content = $@"
-                <h1>Community Guestbook</h1>
-                <h2>Recent Entries ({guestbookEntries.Count})</h2>
-                {listHtml.ToString()}";
+    // 2. Render the list of comments on the page
+    string content = $@"
+        <h1>Community Guestbook</h1>
+        <h2>Recent Entries ({guestbookEntries.Count})</h2>
+        {listHtml.ToString()}";
 
-            RenderPage("Guestbook", content);
-        }
+    RenderPage("Guestbook", content);
+}
 ```
 
 Notice `{guestbookEntries.Count}` inside the `<h2>` heading—it automatically shows the total number of comments currently in the list!
@@ -149,27 +149,27 @@ Notice `{guestbookEntries.Count}` inside the `<h2>` heading—it automatically s
 Next, let's place an HTML `<form method='post'>` right above the comment list inside `HandleGuestbook()` so visitors can type their **Name** (`author`) and **Comment** (`comment`):
 
 ```csharp
-            string content = $@"
-                <h1>Community Guestbook</h1>
-                <p>Leave a message for everyone visiting this site!</p>
+string content = $@"
+    <h1>Community Guestbook</h1>
+    <p>Leave a message for everyone visiting this site!</p>
 
-                <form action='/guestbook' method='post' style='background: #f9f9f9; padding: 15px; border: 1px solid #ddd; max-width: 450px;'>
-                    <div>
-                        <label>Your Name:</label><br />
-                        <input type='text' name='author' required style='width: 100%;' />
-                    </div>
-                    <br />
-                    <div>
-                        <label>Your Comment:</label><br />
-                        <textarea name='comment' rows='3' required style='width: 100%;'></textarea>
-                    </div>
-                    <br />
-                    <button type='submit'>Sign Guestbook</button>
-                </form>
+    <form action='/guestbook' method='post' style='background: #f9f9f9; padding: 15px; border: 1px solid #ddd; max-width: 450px;'>
+        <div>
+            <label>Your Name:</label><br />
+            <input type='text' name='author' required style='width: 100%;' />
+        </div>
+        <br />
+        <div>
+            <label>Your Comment:</label><br />
+            <textarea name='comment' rows='3' required style='width: 100%;'></textarea>
+        </div>
+        <br />
+        <button type='submit'>Sign Guestbook</button>
+    </form>
 
-                <hr />
-                <h2>Recent Entries ({guestbookEntries.Count})</h2>
-                {listHtml.ToString()}";
+    <hr />
+    <h2>Recent Entries ({guestbookEntries.Count})</h2>
+    {listHtml.ToString()}";
 ```
 
 ---
@@ -184,25 +184,25 @@ Now, what should happen at the top of `HandleGuestbook()` when a visitor clicks 
 4. Finally, we call **`Response.Redirect("/guestbook");`**!
 
 ```csharp
-            // 1. If user submitted a new comment:
-            if (Request.HttpMethod == "POST")
-            {
-                string author = Request.Form["author"];
-                string comment = Request.Form["comment"];
+// 1. If user submitted a new comment:
+if (Request.HttpMethod == "POST")
+{
+    string author = Request.Form["author"];
+    string comment = Request.Form["comment"];
 
-                if (!string.IsNullOrWhiteSpace(author) && !string.IsNullOrWhiteSpace(comment))
-                {
-                    string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-                    string entry = $"[{timestamp}] {author}: {comment}";
+    if (!string.IsNullOrWhiteSpace(author) && !string.IsNullOrWhiteSpace(comment))
+    {
+        string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        string entry = $"[{timestamp}] {author}: {comment}";
 
-                    // Add to our server list
-                    guestbookEntries.Add(entry);
-                }
+        // Add to our server list
+        guestbookEntries.Add(entry);
+    }
 
-                // Redirect back to the guestbook page so the browser refreshes cleanly
-                Response.Redirect("/guestbook");
-                return;
-            }
+    // Redirect back to the guestbook page so the browser refreshes cleanly
+    Response.Redirect("/guestbook");
+    return;
+}
 ```
 
 ### Why Do We Call `Response.Redirect("/guestbook")`?
