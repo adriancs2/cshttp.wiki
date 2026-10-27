@@ -94,26 +94,6 @@ To keep `OnRequest()` clean and easy to read, we can move the HTML for each page
 - `HandleContact()`
 - `HandleNotFound()`
 
-First, let's see how we extract the Home page into `HandleHome()`:
-
-```csharp
-static void HandleHome()
-{
-	string html = @"
-<html>
-<head>
-	<title>Home</title>
-</head>
-<body>
-	<h1>Welcome cshttp!</h1>
-	<p>Hello World!</p>
-</body>
-</html>
-";
-	Response.Write(html);
-}
-```
-
 Once each page has its own method, look how clean `OnRequest()` becomes! It acts like a traffic director (a **router**) that simply calls the right method for each path:
 
 ```csharp
@@ -139,6 +119,28 @@ static void OnRequest()
 	}
 }
 ```
+
+Let's see how we extract the Home page into `HandleHome()`:
+
+```csharp
+static void HandleHome()
+{
+	string html = @"
+<html>
+<head>
+	<title>Home</title>
+</head>
+<body>
+	<h1>Welcome cshttp!</h1>
+	<p>Hello World!</p>
+</body>
+</html>
+";
+	Response.Write(html);
+}
+```
+
+
 
 ---
 
