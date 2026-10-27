@@ -4,7 +4,7 @@ In Day 1, we built a multi-page website that responds to `/`, `/home`, `/about`,
 
 Today, we will:
 1. **Refactor our `switch` statement into clean Helper Methods** (`HandleHome()`, `HandleAbout()`, etc.) so `OnRequest()` stays short and easy to read.
-2. **Add clickable HTML Navigation Links** (`<a href="...">`) so visitors can click between pages instead of typing URLs in the address bar.
+2. **Add clickable HTML Navigation Links** (`<a href='...'>`) so visitors can click between pages instead of typing URLs in the address bar.
 3. **Create a Shared Master Template (`RenderPage`)** so we don't have to repeat the navigation menu on every single page.
 4. **Add Dynamic Server Content** using a live server clock (`DateTime.Now`).
 
@@ -15,71 +15,71 @@ Today, we will:
 At the end of Day 1, our `OnRequest()` method in `Program.cs` looked like this:
 
 ```csharp
-static void OnRequest()
-{
-	string path = Request.Path.ToLower();
-	string html = "";
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+            string html = "";
 
-	switch (path)
-	{
-		case "/":
-		case "/home":
-			html = @"
-<html>
-	<head>
-		<title>Hello World</title>
-	</head>
-	<body>
-		<h1>Welcome cshttp!</h1>
-		<p>Hello World!</p>
-	</body>
-</html>
-";
-			break;
-		case "/about":
-			html = @"
-<html>
-	<head>
-		<title>About Us</title>
-	</head>
-	<body>
-		<h1>About Us</h1>
-		<p>It's Me!</p>
-	</body>
-</html>
-";
-			break;
-		case "/contact":
-			html = @"
-<html>
-	<head>
-		<title>Contact</title>
-	</head>
-	<body>
-		<h1>Contact</h1>
-		<p>Email us at hello@example.com</p>
-	</body>
-</html>
-";
-			break;
-		default:
-			Response.StatusCode = 404;
-			html = @"
-<html>
-	<head>
-		<title>Not Found</title>
-	</head>
-	<body>
-		<h1>404 Not Found</h1>
-		<p>The page that you are looking for does not exist.</p>
-	</body>
-</html>
-			";
-			break;
-	}
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                    html = @"
+    <html>
+        <head>
+            <title>Hello World</title>
+        </head>
+        <body>
+            <h1>Welcome cshttp!</h1>
+            <p>Hello World!</p>
+        </body>
+    </html>
+    ";
+                    break;
+                case "/about":
+                    html = @"
+    <html>
+        <head>
+            <title>About Us</title>
+        </head>
+        <body>
+            <h1>About Us</h1>
+            <p>It's Me!</p>
+        </body>
+    </html>
+    ";
+                    break;
+                case "/contact":
+                    html = @"
+    <html>
+        <head>
+            <title>Contact</title>
+        </head>
+        <body>
+            <h1>Contact</h1>
+            <p>Email us at hello@example.com</p>
+        </body>
+    </html>
+    ";
+                    break;
+                default:
+                    Response.StatusCode = 404;
+                    html = @"
+    <html>
+        <head>
+            <title>Not Found</title>
+        </head>
+        <body>
+            <h1>404 Not Found</h1>
+            <p>The page that you are looking for does not exist.</p>
+        </body>
+    </html>
+                ";
+                    break;
+            }
 
-	Response.Write(html);
-}
+            Response.Write(html);
+        }
 ```
 
 Notice a growing problem: as we add more pages and more HTML, putting all the HTML strings directly inside `switch (path)` makes `OnRequest()` very long and crowded.
@@ -94,153 +94,9 @@ To keep `OnRequest()` clean and easy to read, we can move the HTML for each page
 - `HandleContact()`
 - `HandleNotFound()`
 
-Once each page has its own method, look how clean `OnRequest()` becomes! It acts like a traffic director (a **router**) that simply calls the right method for each path:
+First, let's see how we extract the Home page into `HandleHome()`:
 
 ```csharp
-static void OnRequest()
-{
-	string path = Request.Path.ToLower();
-
-	switch (path)
-	{
-		case "/":
-		case "/home":
-			HandleHome();
-			break;
-		case "/about":
-			HandleAbout();
-			break;
-		case "/contact":
-			HandleContact();
-			break;
-		default:
-			HandleNotFound();
-			break;
-	}
-}
-```
-
-Let's see how we extract the Home page into `HandleHome()`:
-
-```csharp
-static void HandleHome()
-{
-	string html = @"
-<html>
-<head>
-	<title>Home</title>
-</head>
-<body>
-	<h1>Welcome cshttp!</h1>
-	<p>Hello World!</p>
-</body>
-</html>
-";
-	Response.Write(html);
-}
-```
-
-
-
----
-
-## 3. Adding Clickable Navigation Links (`<a href="...">`)
-
-In Day 1, we had to manually type `/about` or `/contact` into the browser's address bar to switch pages. Real websites have a navigation menu with clickable links (`<a href="...">`) at the top of the page:
-
-```html
-<a href="/">Home</a> |
-<a href="/about">About</a> |
-<a href="/contact">Contact</a>
-```
-
-> **C# Tip — Quotes inside `@"..."` strings:**
-> When writing a multi-line `@"..."` string in C#, a single double-quote `"` tells C# that the string has ended. To write a literal double-quote inside `@"..."` (like `href="/"`), you type **two double-quotes** together: `href=""/""`.
-
-Let's add this navigation menu inside `HandleHome()` and `HandleAbout()`:
-
-```csharp
-static void HandleHome()
-{
-	string html = @"
-<html>
-	<head>
-		<title>Home</title>
-	</head>
-	<body>
-		<a href=""/"">Home</a> |
-		<a href=""/about"">About</a> |
-		<a href=""/contact"">Contact</a>
-		<h1>Welcome cshttp!</h1>
-		<p>Hello World!</p>
-	</body>
-</html>
-";
-	Response.Write(html);
-}
-
-static void HandleAbout()
-{
-	string html = @"
-<html>
-	<head>
-		<title>About Us</title>
-	</head>
-	<body>
-		<a href=""/"">Home</a> |
-		<a href=""/about"">About</a> |
-		<a href=""/contact"">Contact</a>
-		<h1>About Us</h1>
-		<p>It's Me!</p>
-	</body>
-</html>
-";
-	Response.Write(html);
-}
-```
-
-When combine together, it will look something like this:
-
-```csharp
-using System;
-using cshttp;
-
-namespace ConsoleApp1
-{
-    internal class Program
-    {
-        static void Main(string[] args)
-        {
-            WebApp.Run(8080, OnRequest);
-        }
-
-        static void OnRequest()
-        {
-            string path = Request.Path.ToLower();
-            string html = "";
-
-			static void OnRequest()
-			{
-				string path = Request.Path.ToLower();
-
-				switch (path)
-				{
-					case "/":
-					case "/home":
-						HandleHome();
-						break;
-					case "/about":
-						HandleAbout();
-						break;
-					case "/contact":
-						HandleContact();
-						break;
-					default:
-						HandleNotFound();
-						break;
-				}
-			}
-        }
         static void HandleHome()
         {
             string html = @"
@@ -249,9 +105,70 @@ namespace ConsoleApp1
             <title>Home</title>
         </head>
         <body>
-            <a href=""/"">Home</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
+            <h1>Welcome cshttp!</h1>
+            <p>Hello World!</p>
+        </body>
+    </html>
+    ";
+            Response.Write(html);
+        }
+```
+
+Once each page has its own method, look how clean `OnRequest()` becomes! It acts like a traffic director (a **router**) that simply calls the right method for each path:
+
+```csharp
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                    HandleHome();
+                    break;
+                case "/about":
+                    HandleAbout();
+                    break;
+                case "/contact":
+                    HandleContact();
+                    break;
+                default:
+                    HandleNotFound();
+                    break;
+            }
+        }
+```
+
+---
+
+## 3. Adding Clickable Navigation Links (`<a href='...'>`)
+
+In Day 1, we had to manually type `/about` or `/contact` into the browser's address bar to switch pages. Real websites have a navigation menu with clickable links (`<a href='...'>`) at the top of the page:
+
+```html
+<a href='/'>Home</a> |
+<a href='/about'>About</a> |
+<a href='/contact'>Contact</a>
+```
+
+> **C# & HTML Tip — Using Single Quotes `'...'` for HTML Attributes:**
+> In HTML, attribute values can use either double quotes (`href="/"`) or single quotes (`href='/'`). Because C# strings already use double quotes (`@"..."`) to mark the start and end of the string, using double quotes inside HTML would require escaping them (`href=""/""`). By using **single quotes (`'...'`)** for HTML attributes inside C# strings, our HTML stays super clean and requires zero escaping!
+
+Let's add this navigation menu inside `HandleHome()` and `HandleAbout()`:
+
+```csharp
+        static void HandleHome()
+        {
+            string html = @"
+    <html>
+        <head>
+            <title>Home</title>
+        </head>
+        <body>
+            <a href='/'>Home</a> |
+            <a href='/about'>About</a> |
+            <a href='/contact'>Contact</a>
             <h1>Welcome cshttp!</h1>
             <p>Hello World!</p>
         </body>
@@ -268,9 +185,9 @@ namespace ConsoleApp1
             <title>About Us</title>
         </head>
         <body>
-            <a href=""/"">Home</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home</a> |
+            <a href='/about'>About</a> |
+            <a href='/contact'>Contact</a>
             <h1>About Us</h1>
             <p>It's Me!</p>
         </body>
@@ -278,46 +195,6 @@ namespace ConsoleApp1
     ";
             Response.Write(html);
         }
-		
-		static void HandleContactt()
-        {
-            string html = @"
-    <html>
-        <head>
-            <title>Contact</title>
-        </head>
-        <body>
-            <a href=""/"">Home</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
-            <h1>Contact</h1>
-            <p>Email us at hello@example.com</p>
-        </body>
-    </html>
-    ";
-            Response.Write(html);
-        }
-		
-		static void HandleNotFound()
-        {
-            string html = @"
-    <html>
-        <head>
-            <title>Not Found</title>
-        </head>
-        <body>
-            <a href=""/"">Home</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
-            <h1>404 Not Found</h1>
-            <p>The page that you are looking for does not exist.</p>
-        </body>
-    </html>
-    ";
-            Response.Write(html);
-        }
-    }
-}
 ```
 
 ---
@@ -329,9 +206,9 @@ Look closely at `HandleHome()` and `HandleAbout()` above. Almost **80% of the co
 Every single method (`HandleHome`, `HandleAbout`, `HandleContact`, `HandleNotFound`) has to repeat the exact same `<html>`, `<head>`, `<body>`, and navigation menu:
 
 ```html
-<a href="/">Home</a> |
-<a href="/about">About</a> |
-<a href="/contact">Contact</a>
+<a href='/'>Home</a> |
+<a href='/about'>About</a> |
+<a href='/contact'>Contact</a>
 ```
 
 Imagine if our website had 20 pages, and we wanted to add one new link to the navigation bar—we would have to copy and paste that change into 20 different methods!
@@ -393,9 +270,9 @@ Add this method to your `Program` class:
     </head>
     <body>
         <nav>
-            <a href=""/"">Home</a> | 
-            <a href=""/about"">About</a> | 
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home</a> | 
+            <a href='/about'>About</a> | 
+            <a href='/contact'>Contact</a>
         </nav>
         <hr />
         
@@ -429,9 +306,9 @@ Now that `RenderPage` handles the outer `<html>`, `<head>`, `<body>`, and `<nav>
             <title>Home</title>
         </head>
         <body>
-            <a href=""/"">Home</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home</a> |
+            <a href='/about'>About</a> |
+            <a href='/contact'>Contact</a>
             <h1>Welcome cshttp!</h1>
             <p>Hello World!</p>
         </body>
@@ -514,9 +391,9 @@ Let's test this by adding a `<footer>` at the bottom of `RenderPage()` that disp
     </head>
     <body>
         <nav>
-            <a href=""/"">Home</a> | 
-            <a href=""/about"">About</a> | 
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home</a> | 
+            <a href='/about'>About</a> | 
+            <a href='/contact'>Contact</a>
         </nav>
         <hr />
         
@@ -587,9 +464,9 @@ namespace ConsoleApp1
     </head>
     <body>
         <nav>
-            <a href=""/"">Home</a> | 
-            <a href=""/about"">About</a> | 
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home</a> | 
+            <a href='/about'>About</a> | 
+            <a href='/contact'>Contact</a>
         </nav>
         <hr />
         
