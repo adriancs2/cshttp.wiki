@@ -1,4 +1,4 @@
-![cshttp banner](CSHTTP%20Tutorial/cover.png)
+![cshttp banner](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/cover.png)
 
 # cshttp Wiki
 
