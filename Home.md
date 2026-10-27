@@ -1,5 +1,26 @@
-- [Tier 1 Deep Dive: cshttp — The Pure Wire Engine](https://github.com/adriancs2/cshttp/blob/main/wiki/1-cshttp-Wire-Engine.md)
-- [Tier 2 Deep Dive: cshttp.web — Content Toolkit & System.Web Drop-In](https://github.com/adriancs2/cshttp/blob/main/wiki/2-cshttp-web-Toolkit.md)
-- [Tier 3 Deep Dive: cshttp.server 1.0 — High-Concurrency Standalone Web Server](https://github.com/adriancs2/cshttp/blob/main/wiki/3-cshttp-server-Engine.md)
-- [The Benchmark Reports of Different Strategies to Handle the Listening of HTTP Requests That Shape the Architecture Decision for cshttp.server
-](https://github.com/adriancs2/cshttp/blob/main/wiki/4-Benchmark-Report.md)
+# cshttp Wiki
+
+## Section 1: Technical Specifications
+
+- [cshttp — Structure Overview](0-cshttp-structure-overview)
+- [Tier 1 Complete Reference: cshttp.core — The RFC 9112 Wire Engine](1-cshttp-Wire-Engine)
+- [Tier 2 Deep Dive: cshttp.web — Content Toolkit & System.Web Drop-In](2-cshttp-web-Toolkit)
+- [Tier 3 Deep Dive: cshttp.server 1.0 — High-Concurrency Standalone Web Server](3-cshttp-server-Engine)
+- [Benchmark Reports: HTTP Listening Strategies That Shaped the Architecture of cshttp.server](4-Benchmark-Report)
+
+## Section 2: 14 Days Tutorial
+
+- [Day 1: Getting Started & Your First Multi-Page Website](Day-01)
+- [Day 2: Clean Templates & Dynamic Content (Shared Layout)](Day-02)
+- [Day 3: Accepting User Input (URL Query String & GET Forms)](Day-03)
+- [Day 4: Handling Forms & Submissions (HTTP POST)](Day-04)
+- [Day 5: Dynamic Data & Memory State (Interactive Guestbook)](Day-05)
+- [Day 6: Safety First (HTML Encoding)](Day-06)
+- [Day 7: Your First Class (GuestbookEntry)](Day-07)
+- [Day 8: Saving to a File](Day-08)
+- [Day 9: More Than HTML (Content Types: CSS, Pictures & Plain Text)](Day-09)
+- [Day 10: Remembering Visitors (Cookies)](Day-10)
+- [Day 11: Talking to the Server Without Reloading (fetch + Plain Text)](Day-11)
+- [Day 12: Sending Structured Data (JSON)](Day-12)
+- [Day 13: Let a Library Write the JSON (Newtonsoft.Json)](Day-13)
+- [Day 14: Mini Project — Build a To-Do List App](Day-14)
