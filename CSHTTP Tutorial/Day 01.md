@@ -502,3 +502,16 @@ namespace ConsoleApp1
 
 ---
 
+## Why Start with .NET Framework Instead of Modern .NET Core?
+
+You might wonder why this tutorial series starts with a **.NET Framework** project template rather than a modern .NET Core / .NET 8+ template.
+
+In modern .NET Core templates, Microsoft introduced two "convenience" features enabled by default:
+- **Top-Level Statements**: The `namespace`, `class Program`, and `static void Main(string[] args)` are completely stripped away behind the scenes.
+- **Implicit Usings**: Standard namespaces like `System`, `System.Collections.Generic`, and `System.IO` are invisibly imported in background auto-generated files.
+
+While convenient for experienced developers writing quick scripts, this often disorients beginners learning C# and web development:
+1. **Understanding Code Architecture**: Without the visible structure of `namespace -> class -> method`, learners cannot see where helper methods belong, how variable scope works, or how C# organizes real-world applications.
+2. **Explicit is Better than Magic**: Explicit `using` statements and defined class boundaries provide a clear, unambiguous blueprint of what code is running and where each feature comes from.
+3. **Write Once, Run Anywhere**: The code you write here is 100% universal C#. Once you master the structured foundation, your `cshttp` web applications will run identically whether compiled on **.NET Framework 4.8** or deployed on **modern .NET 8 / 10+**!
+
