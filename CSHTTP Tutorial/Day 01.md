@@ -226,9 +226,9 @@ namespace ConsoleApp1
 2. Open your browser and visit `http://localhost:8080`.
 3. You will see your very first web page: **"Welcome cshttp! Hello World!"**
 
-<!-- [Screenshot: Browser showcasing the first "Hello World" page] -->
-
 *(To stop the server at any time so you can edit code, click the **Stop** button in Visual Studio or press `Ctrl + C` in your terminal.)*
+
+![Screenshot Browser Showing Webcome cshttp](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-00.png)
 
 ---
 
