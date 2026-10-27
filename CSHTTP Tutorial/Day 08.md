@@ -44,9 +44,7 @@ Because each comment must fit on **one single line** and uses **`|`** as a separ
 
 ## 2. Where Should We Save `guestbook.txt`?
 
-First, add two new namespaces at the very top of `Program.cs`:
-- `using System.IO;` — gives us C#'s `File` class for reading and writing files.
-- `using System.Globalization;` — helps us format and parse dates consistently across all computers (`CultureInfo.InvariantCulture`).
+First, add `using System.IO;` at the very top of `Program.cs` — this gives us C#'s `File` class for reading and writing files.
 
 Next, inside `class Program`, let's declare our `guestbookEntries` list and the path to `guestbook.txt`:
 
@@ -72,7 +70,7 @@ Let's write a helper method called `SaveEntry(GuestbookEntry entry)` that takes 
 ```csharp
 static void SaveEntry(GuestbookEntry entry)
 {
-    string time = entry.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+    string time = entry.Time.ToString("yyyy-MM-dd HH:mm:ss");
     string line = time + "|" + entry.Name + "|" + entry.Message;
 
     File.AppendAllText(dataFile, line + Environment.NewLine);
@@ -80,8 +78,8 @@ static void SaveEntry(GuestbookEntry entry)
 ```
 
 ### How Does `SaveEntry` Work?
-1. **`entry.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)`**:
-   Formats the date and time with seconds (`2026-10-27 14:30:05`). Using `CultureInfo.InvariantCulture` guarantees that the date format never changes regardless of whether your Windows PC is set to English, Chinese, German, or French!
+1. **`entry.Time.ToString("yyyy-MM-dd HH:mm:ss")`**:
+   Formats the date and time with seconds (`2026-10-27 14:30:05`).
 2. **`time + "|" + entry.Name + "|" + entry.Message`**:
    Glues the three fields together with `|` separators.
 3. **`File.AppendAllText(dataFile, line + Environment.NewLine)`**:
@@ -154,7 +152,7 @@ static void LoadEntries()
 
         GuestbookEntry entry = new GuestbookEntry
         {
-            Time = DateTime.ParseExact(parts[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+            Time = DateTime.Parse(parts[0]),
             Name = parts[1],
             Message = parts[2]
         };
@@ -169,7 +167,7 @@ static void LoadEntries()
    The very first time you run your program, `guestbook.txt` hasn't been created yet. Trying to read a file that doesn't exist would crash the program! Checking `File.Exists(dataFile)` first makes sure we only read the file if it is actually there.
 2. **`line.Split(new char[] { '|' }, 3)`**:
    Cuts the line at the `|` character into an array of strings (`parts[0]`, `parts[1]`, `parts[2]`). Why did we pass `3` as the maximum number of pieces? Because if the visitor typed a `|` inside their *comment message* (`parts[2]`), `Split` stops cutting after the 2nd `|` and keeps the entire message intact!
-3. **`DateTime.ParseExact(parts[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)`**:
+3. **`DateTime.Parse(parts[0])`**:
    Does the exact opposite of `.ToString(...)`: it converts the text `"2026-10-27 14:30:05"` back into a real C# `DateTime` value!
 
 Finally, we call `LoadEntries()` inside `Main()` right before `WebApp.Run(8080, OnRequest);`:
@@ -194,7 +192,6 @@ Here is the complete `Program.cs` with permanent file storage:
 ```csharp
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Text;
 using cshttp;
@@ -245,7 +242,7 @@ namespace ConsoleApp1
 
                 GuestbookEntry entry = new GuestbookEntry
                 {
-                    Time = DateTime.ParseExact(parts[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                    Time = DateTime.Parse(parts[0]),
                     Name = parts[1],
                     Message = parts[2]
                 };
@@ -256,7 +253,7 @@ namespace ConsoleApp1
         // NEW IN DAY 8: Add one entry as a new line at the end of the file
         static void SaveEntry(GuestbookEntry entry)
         {
-            string time = entry.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            string time = entry.Time.ToString("yyyy-MM-dd HH:mm:ss");
             string line = time + "|" + entry.Name + "|" + entry.Message;
             File.AppendAllText(dataFile, line + Environment.NewLine);
         }
