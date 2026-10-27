@@ -223,9 +223,9 @@ namespace ConsoleApp1
 
 1. Press **Start / Play** in Visual Studio (or run `dotnet run` in your terminal).
 
-   ![Screenshot Visual Studio Press Run](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-08.png)
-   
-   ![Screenshot Visual Studio Press Run](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-09.png)
+![Screenshot Visual Studio Press Run](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-08.png)
+
+![Screenshot Visual Studio Press Run](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-09.png)
    
 2. Open your browser and visit `http://localhost:8080`.
 3. You will see your very first web page: **"Welcome cshttp! Hello World!"**
