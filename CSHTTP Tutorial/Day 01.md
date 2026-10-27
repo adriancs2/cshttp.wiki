@@ -55,17 +55,44 @@ starter-pack/
 Everything is pre-wired. Open the folder, press run, and it works immediately.
 
 ### Method 2: Manually Include the Pre-Compiled DLL
-If you already have an existing C# project:
-1. Grab the compiled `cshttp.dll`:
+If you are creating a new project in Visual Studio or adding to an existing project:
+
+1. **Create a Console App**:
+   - In Visual Studio, choose **Create a new project**. Search for `Console` and select **Console App (.NET Framework)** (or modern .NET Console App).
+   
+   ![Search and select Console App in Visual Studio](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-01.png)
+
+2. **Configure Your Project**:
+   - Give your project a name, choose its directory, select **.NET Framework 4.8** (or modern .NET), and click **Create**.
+
+   ![Configure project name, location and framework](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-02.png)
+
+3. **Grab the compiled `cshttp.dll`**:
    - **Download** it directly from [GitHub Releases](https://github.com/adriancs2/cshttp/releases).
    - *OR* **Compile from source**: Clone the repo from [https://github.com/adriancs2/cshttp](https://github.com/adriancs2/cshttp) and build the solution in `Release` mode.
-2. Copy `cshttp.dll` into a `lib` folder inside your project.
-3. In your `.csproj` file, add a reference to it:
-   ```xml
-   <ItemGroup>
-     <Reference Include="cshttp"><HintPath>lib\cshttp.dll</HintPath></Reference>
-   </ItemGroup>
-   ```
+
+4. **Add Reference in Visual Studio**:
+   - In **Solution Explorer**, right-click **References** and select **Add Reference...**:
+
+   ![Right click References and select Add Reference](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-03.png)
+
+   - Click the **Browse...** button at the bottom:
+
+   ![Click Browse in Reference Manager](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-04.png)
+
+   - Navigate to `cshttp.dll`, select it, and click **Add**:
+
+   ![Select cshttp.dll and click Add](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-05.png)
+
+   - Make sure `cshttp.dll` is checked, then click **OK**:
+
+   ![Confirm cshttp.dll is selected and click OK](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-06.png)
+
+   - You will now see `cshttp` listed under **References** in Solution Explorer:
+
+   ![cshttp added under References in Solution Explorer](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-07.png)
+
+*(Note: For modern SDK-style `.csproj` projects, you can alternatively copy `cshttp.dll` into a `lib` folder and add `<Reference Include="cshttp"><HintPath>lib\cshttp.dll</HintPath></Reference>` inside an `<ItemGroup>`.)*
 
 ### Method 3: Directly Include All Source Code
 If you want complete control and want to step through cshttp's source code line by line while debugging:
