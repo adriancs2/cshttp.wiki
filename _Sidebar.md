@@ -16,7 +16,7 @@
 - [Day 6: HTML Encoding](Day-06)
 - [Day 7: Your First Class](Day-07)
 - [Day 8: Saving to a File](Day-08)
-- [Day 9: Content Types](Day-09)
+- [Day 9: Static Files](Day-09)
 - [Day 10: Cookies](Day-10)
 - [Day 11: fetch](Day-11)
 - [Day 12: JSON](Day-12)

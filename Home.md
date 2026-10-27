@@ -20,7 +20,7 @@
 - [Day 6: Safety First (HTML Encoding)](Day-06)
 - [Day 7: Your First Class (GuestbookEntry)](Day-07)
 - [Day 8: Saving to a File](Day-08)
-- [Day 9: More Than HTML (Content Types: CSS, Pictures & Plain Text)](Day-09)
+- [Day 9: Static Files (`/assets/` Folder, CSS, Images & Scripts)](Day-09)
 - [Day 10: Remembering Visitors (Cookies)](Day-10)
 - [Day 11: Talking to the Server Without Reloading (fetch + Plain Text)](Day-11)
 - [Day 12: Sending Structured Data (JSON)](Day-12)

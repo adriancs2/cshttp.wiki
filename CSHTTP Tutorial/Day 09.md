@@ -7,9 +7,7 @@ However, when your browser opens a real website, a web page needs more than just
 - **Pictures and icons** (`logo.svg`, `.png`, `.jpg`)
 - **JavaScript files** (`app.js`) for browser interactivity
 
-You wouldn't want to type hundreds of lines of CSS or JavaScript inside C# strings in `Program.cs`—and you certainly can't type a `.png` photo into a C# string!
-
-Instead, in real web development, we store these files in a dedicated folder called **`assets`**, configure Visual Studio to copy that folder to our output **`bin`** directory, and serve any file inside `/assets/` using **`Response.TransmitFile(...)`**.
+In real web development, we store these files in a dedicated folder called **`assets`**, configure Visual Studio to copy that folder to our output **`bin`** directory, and serve any file inside `/assets/` using **`Response.TransmitFile(...)`**.
 
 Today, we will:
 1. **Start with a clean, focused `Program.cs`** (keeping only `/` and our `404` handler).
@@ -205,11 +203,15 @@ Here is the trap that catches almost every beginner:
 Let's configure our project so the `assets` folder is **automatically copied to the output `bin` directory**.
 
 ### Way 1: Using the Visual Studio Properties Window (File by File)
-1. In **Solution Explorer**, click on `assets/style.css`.
-2. Look at the **Properties** window at the bottom-right of Visual Studio (if you don't see it, right-click `style.css` and choose **Properties**, or press `Alt + Enter`).
-3. Find the setting called **Copy to Output Directory**.
-4. Change it from `Do not copy` to **`Copy if newer`**.
-5. Repeat this for `logo.svg` and `app.js`.
+1. In **Solution Explorer**, right-click your file inside `assets` (for example, `style.css`) and select **Properties** (or press `Alt + Enter`):
+
+   ![Right click the file in Solution Explorer and select Properties](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day09/cshttp-day09-01.png)
+
+2. In the **Properties** window, find **Copy to Output Directory** and change it from `Do not copy` to **`Copy if newer`**:
+
+   ![Set Copy to Output Directory to Copy if newer](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day09/cshttp-day09-02.png)
+
+3. Repeat this for `logo.svg` and `app.js`.
 
 > **Why choose `Copy if newer`?**
 > Every time you press **Start**, Visual Studio checks if you edited `style.css`. If you changed it (or if it doesn't exist in `bin` yet), Visual Studio immediately copies the latest version into `bin\Debug\assets\style.css`!
@@ -221,10 +223,15 @@ Setting **Copy if newer** one file at a time works when you only have 3 files. B
 
 Instead, we can add **one wildcard rule** to our project file (`.csproj`) so that **every file** placed inside `assets/` (including any subfolders!) is copied to `bin\assets\` automatically forever:
 
-1. Open your `.csproj` file (e.g., `ConsoleApp1.csproj`):
-   - **In modern Visual Studio:** Double-click the project name **`ConsoleApp1`** in Solution Explorer (or right-click the project → **Edit Project File**).
-   - **In older Visual Studio (.NET Framework):** Right-click the project in Solution Explorer → **Unload Project**, then right-click it again → **Edit ConsoleApp1.csproj** (when done editing, right-click → **Reload Project**).
-2. Add this `<ItemGroup>` block anywhere inside `<Project> ... </Project>`, right before the closing `</Project>` tag:
+1. In **Solution Explorer**, right-click your project (`ConsoleApp1`) and select **Open Folder in File Explorer**:
+
+   ![Right click project and select Open Folder in File Explorer](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day09/cshttp-day09-03.png)
+
+2. In File Explorer, find **`ConsoleApp1.csproj`** and open it with a text editor (such as Notepad, VS Code, or directly in Visual Studio):
+
+   ![Locate ConsoleApp1.csproj in File Explorer and edit it](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day09/cshttp-day09-04.png)
+
+3. Add this `<ItemGroup>` block anywhere inside `<Project> ... </Project>`, right before the closing `</Project>` tag:
 
 ```xml
   <ItemGroup>
