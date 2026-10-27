@@ -234,6 +234,11 @@ namespace ConsoleApp1
 
 ![Screenshot Browser Showing Webcome cshttp](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/day01/Day-01-00.png)
 
+> **Where is your compiled web application `.exe` located?**
+> When you press **Start**, Visual Studio compiles your C# code into a standalone `.exe` program (`ConsoleApp1.exe`) inside the **`bin\Debug`** folder. By default, Visual Studio hides the `bin` folder in Solution Explorer—you can click the **Show All Files** icon at the top of Solution Explorer to reveal `bin\Debug\ConsoleApp1.exe`:
+>
+> ![Show hidden files in Solution Explorer to see bin/Debug/ConsoleApp1.exe](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/cshttp-solution-explorer-01.png)
+
 ---
 
 ## 5. Understanding URL Paths

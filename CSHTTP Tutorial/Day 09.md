@@ -176,15 +176,16 @@ console.log("Hello from /assets/app.js!");
 
 ---
 
-## 3. How Your `.exe` Works: The 2-in-1 Web Server & The `bin` Folder
+## 3. How Your Web Application Works
 
-Before we write our C# code to serve `/assets/`, we need to understand a fundamental concept about what kind of application we are building.
+Before we write our C# code to serve `/assets/`, let's take a step back and understand how our web application actually runs.
 
-### Your Compiled `.exe` Is Both the Web Server AND Your Website (2-in-1)
-When you press **Start** (or **Build**) in Visual Studio, the C# compiler compiles your `Program.cs` code into a standalone executable file (for example, `MyWeb.exe` or `ConsoleApp1.exe`).
+When you press **Start** (or **Build**) in Visual Studio, the C# compiler compiles all of your C# code (`Program.cs`) into a single executable program—an **`.exe`** file (for example, `MyWeb.exe` or `ConsoleApp1.exe`).
 
-This `.exe` file is **2-in-1**:
-- It is **your application logic** (your C# methods like `OnRequest()` and `HandleHome()`).
+### How Your `.exe` Works: The 2-in-1 Web Server & The `bin` Folder
+
+This compiled `.exe` file is **2-in-1**:
+- It is **your web application logic** (your C# methods like `OnRequest()` and `HandleHome()`).
 - It is **also the web server itself!**
 
 That is why **cshttp** is called a **zero-dependency standalone framework**. Your compiled `.exe` runs completely on its own—it does not need IIS, Apache, Nginx, or ASP.NET Core Kestrel installed to serve a website!
@@ -198,6 +199,10 @@ By default, Visual Studio places the compiled `.exe` inside the **`bin\Debug\`**
 D:\MyWebApp\                          <-- Root source code folder (where you edit Program.cs)
 └── D:\MyWebApp\bin\Debug\MyWeb.exe   <-- The compiled EXE output folder (where your server actually runs!)
 ```
+
+*(Tip: In Visual Studio's **Solution Explorer**, the `bin` folder is hidden by default. You can click the **Show All Files** button at the top of Solution Explorer to see `bin\Debug\ConsoleApp1.exe` right inside Visual Studio!)*
+
+![Click Show All Files in Solution Explorer to view bin/Debug/ConsoleApp1.exe](https://raw.githubusercontent.com/wiki/adriancs2/cshttp/CSHTTP%20Tutorial/images/cshttp-solution-explorer-01.png)
 
 Because `MyWeb.exe` runs inside `D:\MyWebApp\bin\Debug\`, it looks for all of its resources (**CSS, JavaScript, and images**) right next to itself inside that exact `bin\Debug\` folder!
 
