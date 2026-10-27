@@ -511,4 +511,4 @@ namespace ConsoleApp1
 > **Good to Know — What if 2 Visitors Click Submit at the Exact Same Millisecond?**
 > Our file code works great for learning and personal sites! In a high-traffic website where two people might click **Submit** at the exact same millisecond, they could try to write to `guestbook.txt` at the same time. In C#, a keyword called `lock` (and later, real databases like SQLite or MySQL) prevents this collision. We will explore that in a future lesson once you have mastered the fundamentals!
 
-In **Day 9**, we will learn that a web server can send much more than just HTML pages: we will serve **CSS stylesheets, vector pictures (SVG), and plain text files**, and see how `Response.ContentType` tells the browser which is which!
+In **Day 9**, we will learn how to organize **CSS stylesheets, pictures, and JavaScript files** inside an **`/assets/`** folder, configure them to copy to the output `bin` directory, and serve them with `Response.TransmitFile()`!
