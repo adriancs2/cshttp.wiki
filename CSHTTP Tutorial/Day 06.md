@@ -8,7 +8,7 @@ Remember: HTML is not just plain text — it is **code** that the browser execut
 
 In Day 6, we will:
 1. **Break our own website on purpose** to see why trusting raw user input is dangerous (**HTML Injection & XSS**).
-2. **Understand how `HttpUtility.HtmlEncode()` neutralizes dangerous characters** (`<`, `>`, `"`, `&`).
+2. **Understand how `WebApp.HtmlEncode()` neutralizes dangerous characters** (`<`, `>`, `"`, `&`).
 3. **Fix our `HandleGreet()`, `HandleGuestbook()`, and `HandleContact()` methods** step by step so our website is completely safe.
 
 ---
@@ -54,7 +54,7 @@ The greeting appears in *italics* (`Hello, Hello!`), because `{name}` was insert
 
 ---
 
-## 2. How Do We Fix It? (`HttpUtility.HtmlEncode`)
+## 2. How Do We Fix It? (`WebApp.HtmlEncode`)
 
 Why did this happen? Because the browser cannot tell the difference between:
 - **Trusted HTML** that *you* (the developer) wrote (`<h1>`, `<ul>`, `<li>`), and
@@ -65,13 +65,13 @@ Whenever the browser sees a `<` character, it assumes a new HTML tag is starting
 To stop the browser from treating visitor text as HTML tags, **cshttp** provides a built-in helper method:
 
 ```csharp
-string safeText = HttpUtility.HtmlEncode(rawText);
+string safeText = WebApp.HtmlEncode(rawText);
 ```
 
-### What Does `HttpUtility.HtmlEncode()` Do?
+### What Does `WebApp.HtmlEncode()` Do?
 It scans the string and replaces special HTML characters with safe **HTML Entities**:
 
-| If the visitor types | `HttpUtility.HtmlEncode` turns it into | What the browser displays on screen |
+| If the visitor types | `WebApp.HtmlEncode` turns it into | What the browser displays on screen |
 | :--- | :--- | :--- |
 | `<` | `&lt;` | `<` (as harmless text!) |
 | `>` | `&gt;` | `>` (as harmless text!) |
@@ -84,7 +84,7 @@ For example, if a mischievous visitor types:
 <script>alert('hack')</script>
 ```
 
-`HttpUtility.HtmlEncode()` converts it into:
+`WebApp.HtmlEncode()` converts it into:
 ```text
 &lt;script&gt;alert(&#39;hack&#39;)&lt;/script&gt;
 ```
@@ -92,7 +92,7 @@ For example, if a mischievous visitor types:
 When the browser receives `&lt;script&gt;`, it knows **not** to run it as code—instead, it harmlessly draws the literal characters `<script>` on the screen as plain text!
 
 > **The Golden Rule of Web Security:**
-> Never trust user input! Every time you place text that came from a visitor (`Request.QueryString` or `Request.Form`) into an HTML string, wrap it with `HttpUtility.HtmlEncode(...)`.
+> Never trust user input! Every time you place text that came from a visitor (`Request.QueryString` or `Request.Form`) into an HTML string, wrap it with `WebApp.HtmlEncode(...)`.
 
 ---
 
@@ -117,7 +117,7 @@ Let's encode `name` into a new variable called `safeName` before putting it into
 else
 {
     // NEW IN DAY 6: Encode the name from the URL so HTML tags cannot run!
-    string safeName = HttpUtility.HtmlEncode(name);
+    string safeName = WebApp.HtmlEncode(name);
     greetingMessage = $"<h2>Hello, {safeName}! Welcome to C# Web Development!</h2>";
 }
 ```
@@ -144,7 +144,7 @@ listHtml.Append("</ul>");
 
 Notice that `{entry}` contains the visitor's name and comment, which was placed directly inside `<li>...</li>`.
 
-Let's encode `entry` using `HttpUtility.HtmlEncode(entry)` before appending it into the `<li>` tag:
+Let's encode `entry` using `WebApp.HtmlEncode(entry)` before appending it into the `<li>` tag:
 
 ```csharp
 StringBuilder listHtml = new StringBuilder();
@@ -152,7 +152,7 @@ listHtml.Append("<ul>");
 foreach (string entry in guestbookEntries)
 {
     // NEW IN DAY 6: Encode the entry before putting it into the HTML
-    string safeEntry = HttpUtility.HtmlEncode(entry);
+    string safeEntry = WebApp.HtmlEncode(entry);
     listHtml.Append($"<li style='margin-bottom: 8px;'>{safeEntry}</li>");
 }
 listHtml.Append("</ul>");
@@ -187,9 +187,9 @@ if (Request.HttpMethod == "POST")
     Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
 
     // NEW IN DAY 6: Encode everything the visitor typed before putting it into HTML
-    string safeName = HttpUtility.HtmlEncode(senderName);
-    string safeEmail = HttpUtility.HtmlEncode(email);
-    string safeMessage = HttpUtility.HtmlEncode(message);
+    string safeName = WebApp.HtmlEncode(senderName);
+    string safeEmail = WebApp.HtmlEncode(email);
+    string safeMessage = WebApp.HtmlEncode(message);
 
     string thankYouContent = $@"
         <h1>Thank You, {safeName}!</h1>
@@ -210,7 +210,7 @@ if (Request.HttpMethod == "POST")
 
 ## 6. Complete Code for Day 6
 
-Here is the complete `Program.cs` with all three pages protected by `HttpUtility.HtmlEncode()`:
+Here is the complete `Program.cs` with all three pages protected by `WebApp.HtmlEncode()`:
 
 ```csharp
 using System;
@@ -314,7 +314,7 @@ namespace ConsoleApp1
             foreach (string entry in guestbookEntries)
             {
                 // NEW IN DAY 6: Encode the entry before putting it into the HTML
-                string safeEntry = HttpUtility.HtmlEncode(entry);
+                string safeEntry = WebApp.HtmlEncode(entry);
                 listHtml.Append($"<li style='margin-bottom: 8px;'>{safeEntry}</li>");
             }
             listHtml.Append("</ul>");
@@ -355,9 +355,9 @@ namespace ConsoleApp1
                 Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
 
                 // NEW IN DAY 6: Encode everything the visitor typed
-                string safeName = HttpUtility.HtmlEncode(senderName);
-                string safeEmail = HttpUtility.HtmlEncode(email);
-                string safeMessage = HttpUtility.HtmlEncode(message);
+                string safeName = WebApp.HtmlEncode(senderName);
+                string safeEmail = WebApp.HtmlEncode(email);
+                string safeMessage = WebApp.HtmlEncode(message);
 
                 string thankYouContent = $@"
                     <h1>Thank You, {safeName}!</h1>
@@ -408,7 +408,7 @@ namespace ConsoleApp1
             else
             {
                 // NEW IN DAY 6: Encode the name from the URL
-                string safeName = HttpUtility.HtmlEncode(name);
+                string safeName = WebApp.HtmlEncode(name);
                 greetingMessage = $"<h2>Hello, {safeName}! Welcome to C# Web Development!</h2>";
             }
 
@@ -471,7 +471,7 @@ namespace ConsoleApp1
 4. Look at the result:
    - Nothing turns bold, and no popup box appears!
    - Instead, the literal characters `<b>I am BOLD!</b>` and `<script>alert('hacked')</script>` are safely displayed on the screen as plain text.
-5. Right-click anywhere on the web page and select **View Page Source**. Look at your `<li>` items in the HTML source code: you will see `&lt;b&gt;` and `&lt;script&gt;`—that is `HttpUtility.HtmlEncode()` doing its job!
+5. Right-click anywhere on the web page and select **View Page Source**. Look at your `<li>` items in the HTML source code: you will see `&lt;b&gt;` and `&lt;script&gt;`—that is `WebApp.HtmlEncode()` doing its job!
 6. Visit `http://localhost:8080/greet?name=<i>Hello</i>`—the greeting now safely prints `<i>Hello</i>` without turning italic.
 
 In **Day 7**, we will upgrade our Guestbook entries from a single glued-together `string` into a structured **C# `class` (`GuestbookEntry`)** so we can store and style the author's name, timestamp, and message separately!

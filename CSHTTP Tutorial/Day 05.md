@@ -482,4 +482,4 @@ namespace ConsoleApp1
 5. Try refreshing the page (`F5`)—because we used `Response.Redirect("/guestbook")`, the page refreshes cleanly without reposting your comment!
 6. Open a **second browser window** (or an Incognito tab) and visit `http://localhost:8080/guestbook`—you will see the exact same comments there too, because `guestbookEntries` lives in shared server memory!
 
-In **Day 6**, we will discover a hidden security flaw in our Guestbook (what happens if a mischievous visitor types HTML tags like `<b>` or `<script>` into a comment?) and learn how to protect our website with `HttpUtility.HtmlEncode()`.
+In **Day 6**, we will discover a hidden security flaw in our Guestbook (what happens if a mischievous visitor types HTML tags like `<b>` or `<script>` into a comment?) and learn how to protect our website with `WebApp.HtmlEncode()`.

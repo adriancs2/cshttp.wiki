@@ -154,7 +154,7 @@ Notice how clean that is! We don't even have to convert `DateTime.Now` into a st
 Now comes the best part! When we loop through `guestbookEntries` to build our HTML list, each `entry` has separate `.Name`, `.Message`, and `.Time` properties.
 
 That means we can:
-1. Safely HTML-encode `entry.Name` and `entry.Message` using `HttpUtility.HtmlEncode(...)`.
+1. Safely HTML-encode `entry.Name` and `entry.Message` using `WebApp.HtmlEncode(...)`.
 2. Format `entry.Time` however we want using `.ToString("yyyy-MM-dd HH:mm")`.
 3. Style the name in **bold** (`<b>`), the time in **small grey text** (`<small style='color: gray;'>`), and place the message on a new line (`<br />`)!
 
@@ -164,8 +164,8 @@ listHtml.Append("<ul>");
 foreach (GuestbookEntry entry in guestbookEntries)
 {
     // NEW IN DAY 7: Access and style each property individually!
-    string safeName = HttpUtility.HtmlEncode(entry.Name);
-    string safeMessage = HttpUtility.HtmlEncode(entry.Message);
+    string safeName = WebApp.HtmlEncode(entry.Name);
+    string safeMessage = WebApp.HtmlEncode(entry.Message);
     string time = entry.Time.ToString("yyyy-MM-dd HH:mm");
 
     listHtml.Append($@"
@@ -318,8 +318,8 @@ namespace ConsoleApp1
             foreach (GuestbookEntry entry in guestbookEntries)
             {
                 // NEW IN DAY 7: Each part has its own property, so we can style each part differently
-                string safeName = HttpUtility.HtmlEncode(entry.Name);
-                string safeMessage = HttpUtility.HtmlEncode(entry.Message);
+                string safeName = WebApp.HtmlEncode(entry.Name);
+                string safeMessage = WebApp.HtmlEncode(entry.Message);
                 string time = entry.Time.ToString("yyyy-MM-dd HH:mm");
 
                 listHtml.Append($@"
@@ -366,9 +366,9 @@ namespace ConsoleApp1
 
                 Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
 
-                string safeName = HttpUtility.HtmlEncode(senderName);
-                string safeEmail = HttpUtility.HtmlEncode(email);
-                string safeMessage = HttpUtility.HtmlEncode(message);
+                string safeName = WebApp.HtmlEncode(senderName);
+                string safeEmail = WebApp.HtmlEncode(email);
+                string safeMessage = WebApp.HtmlEncode(message);
 
                 string thankYouContent = $@"
                     <h1>Thank You, {safeName}!</h1>
@@ -418,7 +418,7 @@ namespace ConsoleApp1
             }
             else
             {
-                string safeName = HttpUtility.HtmlEncode(name);
+                string safeName = WebApp.HtmlEncode(name);
                 greetingMessage = $"<h2>Hello, {safeName}! Welcome to C# Web Development!</h2>";
             }
 

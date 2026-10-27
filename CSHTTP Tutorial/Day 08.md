@@ -347,8 +347,8 @@ namespace ConsoleApp1
             listHtml.Append("<ul>");
             foreach (GuestbookEntry entry in guestbookEntries)
             {
-                string safeName = HttpUtility.HtmlEncode(entry.Name);
-                string safeMessage = HttpUtility.HtmlEncode(entry.Message);
+                string safeName = WebApp.HtmlEncode(entry.Name);
+                string safeMessage = WebApp.HtmlEncode(entry.Message);
                 string time = entry.Time.ToString("yyyy-MM-dd HH:mm");
 
                 listHtml.Append($@"
@@ -395,9 +395,9 @@ namespace ConsoleApp1
 
                 Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
 
-                string safeName = HttpUtility.HtmlEncode(senderName);
-                string safeEmail = HttpUtility.HtmlEncode(email);
-                string safeMessage = HttpUtility.HtmlEncode(message);
+                string safeName = WebApp.HtmlEncode(senderName);
+                string safeEmail = WebApp.HtmlEncode(email);
+                string safeMessage = WebApp.HtmlEncode(message);
 
                 string thankYouContent = $@"
                     <h1>Thank You, {safeName}!</h1>
@@ -447,7 +447,7 @@ namespace ConsoleApp1
             }
             else
             {
-                string safeName = HttpUtility.HtmlEncode(name);
+                string safeName = WebApp.HtmlEncode(name);
                 greetingMessage = $"<h2>Hello, {safeName}! Welcome to C# Web Development!</h2>";
             }
 
