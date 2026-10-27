@@ -103,43 +103,60 @@ If you want complete control and want to step through cshttp's source code line 
 
 ## 3. Starting from `Program.cs`
 
-Open `Program.cs` in Visual Studio via the **Solution Explorer**.
+Double-click `Program.cs` in Visual Studio via the **Solution Explorer**.
 
-<!-- [Screenshot: Visual Studio Solution Explorer showing Program.cs] -->
-
-Here is what you initially see in a new C# console program:
+Here is what Visual Studio generates by default for a new console application:
 
 ```csharp
-static class Program
-{
-    static void Main()
-    {
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
+namespace ConsoleApp1
+{
+    internal class Program
+    {
+        static void Main(string[] args)
+        {
+
+        }
     }
 }
 ```
+
+> **Tip for beginners:** You can safely ignore `string[] args` — it is used for command-line arguments when running an app from a terminal. In C#, both `static void Main()` and `static void Main(string[] args)` are valid entry points, so you can leave it as-is!
 
 Now, let's initialize our web application!
 
 1. At the very top of the file, add `using cshttp;` to import the cshttp web framework.
 2. Inside `Main()`, call `WebApp.Run(8080, OnRequest);`.
-3. Create the `OnRequest()` method below `Main()`.
+3. Create the `OnRequest()` method right below `Main()`.
 
 ```csharp
-// Add this include line at the topmost to import cshttp web framework
-using cshttp;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using cshttp; // <-- 1. Import cshttp web framework
 
-static class Program
+namespace ConsoleApp1
 {
-    static void Main()
+    internal class Program
     {
-        // Begin the web application
-        WebApp.Run(8080, OnRequest);
-    }
+        static void Main(string[] args)
+        {
+            // 2. Start the web application on port 8080
+            WebApp.Run(8080, OnRequest);
+        }
 
-    static void OnRequest()
-    {
-        
+        // 3. Define the request handler
+        static void OnRequest()
+        {
+            
+        }
     }
 }
 ```
@@ -171,19 +188,22 @@ Right now, `OnRequest()` is empty, so the server doesn't send anything back to t
 Next, what we want to do is return website content (HTML) to the user using `Response.Write(html);`:
 
 ```csharp
+using System;
 using cshttp;
 
-static class Program
+namespace ConsoleApp1
 {
-    static void Main()
+    internal class Program
     {
-        // Begin the web application
-        WebApp.Run(8080, OnRequest);
-    }
+        static void Main(string[] args)
+        {
+            // Begin the web application
+            WebApp.Run(8080, OnRequest);
+        }
 
-    static void OnRequest()
-    {
-        string html = @"
+        static void OnRequest()
+        {
+            string html = @"
 <html>
     <head>
         <title>Hello World</title>
@@ -194,7 +214,8 @@ static class Program
     </body>
 </html>
 ";
-        Response.Write(html);
+            Response.Write(html);
+        }
     }
 }
 ```
@@ -253,27 +274,31 @@ Now, let's go back to our code! We will expand `OnRequest()` to identify which *
 We can read the path using `Request.Path.ToLower()`, and use a standard C# `switch` statement to check it:
 
 ```csharp
+using System;
 using cshttp;
 
-static class Program
+namespace ConsoleApp1
 {
-    static void Main()
+    internal class Program
     {
-        WebApp.Run(8080, OnRequest);
-    }
-
-    static void OnRequest()
-    {
-        string html = "";
-        string path = Request.Path.ToLower();
-
-        switch (path)
+        static void Main(string[] args)
         {
-            case "/":
-            case "/home":
-                break;
-            default:
-                break;
+            WebApp.Run(8080, OnRequest);
+        }
+
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+            string html = "";
+
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                    break;
+                default:
+                    break;
+            }
         }
     }
 }
@@ -288,25 +313,28 @@ This is a standard, basic `switch` statement in C# to branch our logic based on 
 Next, let's return the specific HTML content that we want to show the user for each `path`:
 
 ```csharp
+using System;
 using cshttp;
 
-static class Program
+namespace ConsoleApp1
 {
-    static void Main()
+    internal class Program
     {
-        WebApp.Run(8080, OnRequest);
-    }
-
-    static void OnRequest()
-    {
-        string path = Request.Path.ToLower();
-        string html = "";
-
-        switch (path)
+        static void Main(string[] args)
         {
-            case "/":
-            case "/home":
-                html = @"
+            WebApp.Run(8080, OnRequest);
+        }
+
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+            string html = "";
+
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                    html = @"
     <html>
         <head>
             <title>Hello World</title>
@@ -317,10 +345,10 @@ static class Program
         </body>
     </html>
     ";
-                break;
-            default:
-                Response.StatusCode = 404;
-                html = @"
+                    break;
+                default:
+                    Response.StatusCode = 404;
+                    html = @"
     <html>
         <head>
             <title>Not Found</title>
@@ -331,10 +359,11 @@ static class Program
         </body>
     </html>
                 ";
-                break;
-        }
+                    break;
+            }
 
-        Response.Write(html);
+            Response.Write(html);
+        }
     }
 }
 ```
@@ -386,25 +415,28 @@ And we can do the exact same thing for `/contact`!
 Here is what the complete code looks like when we put `/`, `/home`, `/about`, `/contact`, and the `404` page together:
 
 ```csharp
+using System;
 using cshttp;
 
-static class Program
+namespace ConsoleApp1
 {
-    static void Main()
+    internal class Program
     {
-        WebApp.Run(8080, OnRequest);
-    }
-
-    static void OnRequest()
-    {
-        string path = Request.Path.ToLower();
-        string html = "";
-
-        switch (path)
+        static void Main(string[] args)
         {
-            case "/":
-            case "/home":
-                html = @"
+            WebApp.Run(8080, OnRequest);
+        }
+
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+            string html = "";
+
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                    html = @"
     <html>
         <head>
             <title>Hello World</title>
@@ -415,9 +447,9 @@ static class Program
         </body>
     </html>
     ";
-                break;
-            case "/about":
-                html = @"
+                    break;
+                case "/about":
+                    html = @"
     <html>
         <head>
             <title>About Us</title>
@@ -428,9 +460,9 @@ static class Program
         </body>
     </html>
     ";
-                break;
-            case "/contact":
-                html = @"
+                    break;
+                case "/contact":
+                    html = @"
     <html>
         <head>
             <title>Contact</title>
@@ -441,10 +473,10 @@ static class Program
         </body>
     </html>
     ";
-                break;
-            default:
-                Response.StatusCode = 404;
-                html = @"
+                    break;
+                default:
+                    Response.StatusCode = 404;
+                    html = @"
     <html>
         <head>
             <title>Not Found</title>
@@ -455,10 +487,11 @@ static class Program
         </body>
     </html>
                 ";
-                break;
-        }
+                    break;
+            }
 
-        Response.Write(html);
+            Response.Write(html);
+        }
     }
 }
 ```
@@ -482,40 +515,43 @@ And notice one more thing: as our HTML grows, putting all the HTML strings direc
 We can keep `OnRequest()` super clean and easy to read by moving each page's HTML into its own helper method (`HandleHome()`, `HandleAbout()`, `HandleContact()`, and `HandleNotFound()`):
 
 ```csharp
+using System;
 using cshttp;
 
-static class Program
+namespace ConsoleApp1
 {
-    static void Main()
+    internal class Program
     {
-        WebApp.Run(8080, OnRequest);
-    }
-
-    static void OnRequest()
-    {
-        string path = Request.Path.ToLower();
-
-        switch (path)
+        static void Main(string[] args)
         {
-            case "/":
-            case "/home":
-                HandleHome();
-                break;
-            case "/about":
-                HandleAbout();
-                break;
-            case "/contact":
-                HandleContact();
-                break;
-            default:
-                HandleNotFound();
-                break;
+            WebApp.Run(8080, OnRequest);
         }
-    }
 
-    static void HandleHome()
-    {
-        string html = @"
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                    HandleHome();
+                    break;
+                case "/about":
+                    HandleAbout();
+                    break;
+                case "/contact":
+                    HandleContact();
+                    break;
+                default:
+                    HandleNotFound();
+                    break;
+            }
+        }
+
+        static void HandleHome()
+        {
+            string html = @"
     <html>
         <head>
             <title>Home</title>
@@ -529,12 +565,12 @@ static class Program
         </body>
     </html>
     ";
-        Response.Write(html);
-    }
+            Response.Write(html);
+        }
 
-    static void HandleAbout()
-    {
-        string html = @"
+        static void HandleAbout()
+        {
+            string html = @"
     <html>
         <head>
             <title>About Us</title>
@@ -548,12 +584,12 @@ static class Program
         </body>
     </html>
     ";
-        Response.Write(html);
-    }
+            Response.Write(html);
+        }
 
-    static void HandleContact()
-    {
-        string html = @"
+        static void HandleContact()
+        {
+            string html = @"
     <html>
         <head>
             <title>Contact</title>
@@ -567,13 +603,13 @@ static class Program
         </body>
     </html>
     ";
-        Response.Write(html);
-    }
+            Response.Write(html);
+        }
 
-    static void HandleNotFound()
-    {
-        Response.StatusCode = 404;
-        string html = @"
+        static void HandleNotFound()
+        {
+            Response.StatusCode = 404;
+            string html = @"
     <html>
         <head>
             <title>404 Not Found</title>
@@ -587,7 +623,8 @@ static class Program
         </body>
     </html>
     ";
-        Response.Write(html);
+            Response.Write(html);
+        }
     }
 }
 ```
@@ -600,5 +637,22 @@ static class Program
 2. Visit `http://localhost:8080/` -> You will see the **Home** page.
 3. Click the links at the top of the page to visit **About** (`/about`) and **Contact** (`/contact`).
 4. Try typing a random address like `http://localhost:8080/pizza` -> You will see your custom **404 Not Found** page!
+
+---
+
+## Why Start with .NET Framework Instead of Modern .NET Core?
+
+You might wonder why this tutorial series starts with a **.NET Framework** project template rather than a modern .NET Core / .NET 8+ template.
+
+In modern .NET Core templates, Microsoft introduced two "convenience" features enabled by default:
+- **Top-Level Statements**: The `namespace`, `class Program`, and `static void Main(string[] args)` are completely stripped away behind the scenes.
+- **Implicit Usings**: Standard namespaces like `System`, `System.Collections.Generic`, and `System.IO` are invisibly imported in background auto-generated files.
+
+While convenient for experienced developers writing quick scripts, this often disorients beginners learning C# and web development:
+1. **Understanding Code Architecture**: Without the visible structure of `namespace -> class -> method`, learners cannot see where helper methods belong, how variable scope works, or how C# organizes real-world applications.
+2. **Explicit is Better than Magic**: Explicit `using` statements and defined class boundaries provide a clear, unambiguous blueprint of what code is running and where each feature comes from.
+3. **Write Once, Run Anywhere**: The code you write here is 100% universal C#. Once you master the structured foundation, your `cshttp` web applications will run identically whether compiled on **.NET Framework 4.8** or deployed on **modern .NET 8 / 10+**!
+
+---
 
 In **Day 2**, we will solve the next problem you might have noticed: repeating the navigation links (`<a href="/">Home</a>...`) in every single method! We will create a shared master template so we only write our layout once.
