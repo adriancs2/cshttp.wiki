@@ -15,71 +15,71 @@ Today, we will:
 At the end of Day 1, our `OnRequest()` method in `Program.cs` looked like this:
 
 ```csharp
-        static void OnRequest()
-        {
-            string path = Request.Path.ToLower();
-            string html = "";
+static void OnRequest()
+{
+	string path = Request.Path.ToLower();
+	string html = "";
 
-            switch (path)
-            {
-                case "/":
-                case "/home":
-                    html = @"
-    <html>
-        <head>
-            <title>Hello World</title>
-        </head>
-        <body>
-            <h1>Welcome cshttp!</h1>
-            <p>Hello World!</p>
-        </body>
-    </html>
-    ";
-                    break;
-                case "/about":
-                    html = @"
-    <html>
-        <head>
-            <title>About Us</title>
-        </head>
-        <body>
-            <h1>About Us</h1>
-            <p>It's Me!</p>
-        </body>
-    </html>
-    ";
-                    break;
-                case "/contact":
-                    html = @"
-    <html>
-        <head>
-            <title>Contact</title>
-        </head>
-        <body>
-            <h1>Contact</h1>
-            <p>Email us at hello@example.com</p>
-        </body>
-    </html>
-    ";
-                    break;
-                default:
-                    Response.StatusCode = 404;
-                    html = @"
-    <html>
-        <head>
-            <title>Not Found</title>
-        </head>
-        <body>
-            <h1>404 Not Found</h1>
-            <p>The page that you are looking for does not exist.</p>
-        </body>
-    </html>
-                ";
-                    break;
-            }
+	switch (path)
+	{
+		case "/":
+		case "/home":
+			html = @"
+<html>
+	<head>
+		<title>Hello World</title>
+	</head>
+	<body>
+		<h1>Welcome cshttp!</h1>
+		<p>Hello World!</p>
+	</body>
+</html>
+";
+			break;
+		case "/about":
+			html = @"
+<html>
+	<head>
+		<title>About Us</title>
+	</head>
+	<body>
+		<h1>About Us</h1>
+		<p>It's Me!</p>
+	</body>
+</html>
+";
+			break;
+		case "/contact":
+			html = @"
+<html>
+	<head>
+		<title>Contact</title>
+	</head>
+	<body>
+		<h1>Contact</h1>
+		<p>Email us at hello@example.com</p>
+	</body>
+</html>
+";
+			break;
+		default:
+			Response.StatusCode = 404;
+			html = @"
+<html>
+	<head>
+		<title>Not Found</title>
+	</head>
+	<body>
+		<h1>404 Not Found</h1>
+		<p>The page that you are looking for does not exist.</p>
+	</body>
+</html>
+";
+			break;
+	}
 
-            Response.Write(html);
-        }
+	Response.Write(html);
+}
 ```
 
 Notice a growing problem: as we add more pages and more HTML, putting all the HTML strings directly inside `switch (path)` makes `OnRequest()` very long and crowded.
@@ -97,47 +97,47 @@ To keep `OnRequest()` clean and easy to read, we can move the HTML for each page
 First, let's see how we extract the Home page into `HandleHome()`:
 
 ```csharp
-        static void HandleHome()
-        {
-            string html = @"
-    <html>
-        <head>
-            <title>Home</title>
-        </head>
-        <body>
-            <h1>Welcome cshttp!</h1>
-            <p>Hello World!</p>
-        </body>
-    </html>
-    ";
-            Response.Write(html);
-        }
+static void HandleHome()
+{
+	string html = @"
+<html>
+	<head>
+		<title>Home</title>
+	</head>
+	<body>
+		<h1>Welcome cshttp!</h1>
+		<p>Hello World!</p>
+	</body>
+</html>
+";
+	Response.Write(html);
+}
 ```
 
 Once each page has its own method, look how clean `OnRequest()` becomes! It acts like a traffic director (a **router**) that simply calls the right method for each path:
 
 ```csharp
-        static void OnRequest()
-        {
-            string path = Request.Path.ToLower();
+static void OnRequest()
+{
+	string path = Request.Path.ToLower();
 
-            switch (path)
-            {
-                case "/":
-                case "/home":
-                    HandleHome();
-                    break;
-                case "/about":
-                    HandleAbout();
-                    break;
-                case "/contact":
-                    HandleContact();
-                    break;
-                default:
-                    HandleNotFound();
-                    break;
-            }
-        }
+	switch (path)
+	{
+		case "/":
+		case "/home":
+			HandleHome();
+			break;
+		case "/about":
+			HandleAbout();
+			break;
+		case "/contact":
+			HandleContact();
+			break;
+		default:
+			HandleNotFound();
+			break;
+	}
+}
 ```
 
 ---
@@ -158,43 +158,43 @@ In Day 1, we had to manually type `/about` or `/contact` into the browser's addr
 Let's add this navigation menu inside `HandleHome()` and `HandleAbout()`:
 
 ```csharp
-        static void HandleHome()
-        {
-            string html = @"
-    <html>
-        <head>
-            <title>Home</title>
-        </head>
-        <body>
-            <a href='/'>Home</a> |
-            <a href='/about'>About</a> |
-            <a href='/contact'>Contact</a>
-            <h1>Welcome cshttp!</h1>
-            <p>Hello World!</p>
-        </body>
-    </html>
-    ";
-            Response.Write(html);
-        }
+static void HandleHome()
+{
+	string html = @"
+<html>
+	<head>
+		<title>Home</title>
+	</head>
+	<body>
+		<a href='/'>Home</a> |
+		<a href='/about'>About</a> |
+		<a href='/contact'>Contact</a>
+		<h1>Welcome cshttp!</h1>
+		<p>Hello World!</p>
+	</body>
+</html>
+";
+	Response.Write(html);
+}
 
-        static void HandleAbout()
-        {
-            string html = @"
-    <html>
-        <head>
-            <title>About Us</title>
-        </head>
-        <body>
-            <a href='/'>Home</a> |
-            <a href='/about'>About</a> |
-            <a href='/contact'>Contact</a>
-            <h1>About Us</h1>
-            <p>It's Me!</p>
-        </body>
-    </html>
-    ";
-            Response.Write(html);
-        }
+static void HandleAbout()
+{
+	string html = @"
+<html>
+	<head>
+		<title>About Us</title>
+	</head>
+	<body>
+		<a href='/'>Home</a> |
+		<a href='/about'>About</a> |
+		<a href='/contact'>Contact</a>
+		<h1>About Us</h1>
+		<p>It's Me!</p>
+	</body>
+</html>
+";
+	Response.Write(html);
+}
 ```
 
 ---
