@@ -1,281 +1,272 @@
 # Day 12: Sending Structured Data (JSON)
 
-In Day 11, the server and JavaScript passed **one block of plain text** back and forth. That was perfect for a notepad.
+In Day 11, our C# server and JavaScript passed **one single block of plain text** back and forth (`text/plain`). That worked great for a single notepad!
 
-But what if we want to send our **guestbook entries** to JavaScript? Each entry has **three parts**: a name, a message, and a time. And there are **many** entries. With plain text, JavaScript would have to guess where one entry ends and the next begins, and which part is the name.
+However, what if our C# server wants to send a **structured object** to JavaScript—for example, a **Student Profile** that has a name, age, exam score, membership status, join date, and a list of hobbies?
 
-We need a way to write data **with structure**. The most popular way on the web is **JSON**.
+If we sent all of that as one plain text string, JavaScript would have to guess where the name ends, where the score begins, and whether `"true"` is text or a boolean!
 
----
+To send **structured data** between a server and a browser, the entire web uses a universal text format called **JSON (JavaScript Object Notation)**.
 
-## What You Will Learn Today
-
-1. **What JSON is**: Plain text, written in a special shape that both C# and JavaScript understand.
-2. **Building JSON in C#** by hand, with a `StringBuilder`.
-3. **`HttpUtility.JavaScriptStringEncode(text, true)`**: Makes any text safe to put inside JSON.
-4. **`Response.ContentType = "application/json"`**: The label for JSON.
-5. **`response.json()`**: JavaScript turns the JSON text into real objects.
-6. **`setInterval`**: Run a function again and again, so the page updates **by itself**.
+Today, we will:
+1. **Learn what JSON looks like** and explore every data type JSON supports (**strings, dates, numbers, booleans, arrays, and `null`**).
+2. **Write structured, indented JSON in C#** using a multiline `$@"..."` string (with `""` double-quote escaping).
+3. **Protect JSON strings from breaking** when text contains quotes (`"`) using `WebApp.JavaScriptStringEncode()`.
+4. **Serve our JSON from an API route (`/api/student`)** with `Response.ContentType = "application/json"`.
+5. **Read the JSON in JavaScript** on our Home page (`/`) using `fetch('/api/student')` and `response.json()`!
 
 ---
 
-## JSON Is Just Text (With a Shape)
+## 1. What Is JSON? (Structured Text with 6 Data Types)
 
-Here is one guestbook entry in JSON:
+Even though **JSON** sounds technical, here is the secret: **JSON is still just plain text!** You could type it in Notepad.
 
-```json
-{"name":"Alice","message":"Hello everyone!","time":"2026-10-23 14:30"}
-```
+What makes JSON special is its **strict, predictable shape** that both C# and JavaScript understand instantly.
 
-- `{ ... }` is an **object** — like one `GuestbookEntry`.
-- Inside, each property is written as `"name":value`, separated by commas.
-- Text values are always inside **double quotes**.
-
-And a **list** of entries uses square brackets `[ ... ]`, with commas **between** the items:
+Let's look at a nicely indented JSON object representing a **Student Profile**:
 
 ```json
-[
-  {"name":"Alice","message":"Hello everyone!","time":"2026-10-23 14:30"},
-  {"name":"Bob","message":"Nice website!","time":"2026-10-23 14:31"}
-]
+{
+    "name": "Alice",
+    "age": 12,
+    "score": 95.5,
+    "isMember": true,
+    "joinDate": "2026-10-27 14:30:00",
+    "nickname": null,
+    "hobbies": [
+        "drawing",
+        "football"
+    ]
+}
 ```
 
-Look closely: this is still **just text**! You could type it in Notepad. The only new thing compared to Day 11 is the **shape**.
+### Look at the Rules and Data Types Inside This JSON:
+- **Curly braces `{ ... }`** wrap the entire **Object**.
+- Inside `{ ... }`, data is written as **`"key": value`** pairs, separated by commas (`,`). Notice that every key name **must** be wrapped in double quotes (`"name"`, `"age"`).
+- Look at the different kinds of values on the right side of the colon (`:`):
 
-| C# | JSON |
-| :--- | :--- |
-| `List<GuestbookEntry>` | `[ ... ]` (an array) |
-| one `GuestbookEntry` object | `{ ... }` (an object) |
-| `entry.Name = "Alice"` | `"name":"Alice"` |
+| JSON Key | JSON Value | Data Type | Formatting Rule in JSON |
+| :--- | :--- | :--- | :--- |
+| `"name"` | `"Alice"` | **String (Text)** | Always wrapped in **double quotes** (`"..."`). |
+| `"age"` | `12` | **Whole Number (`int`)** | Written directly with **no quotes**. |
+| `"score"` | `95.5` | **Decimal Number (`double`)** | Written directly with **no quotes**. |
+| `"isMember"` | `true` | **Boolean (`bool`)** | Always lowercase `true` or `false` (**no quotes**!). |
+| `"joinDate"` | `"2026-10-27 14:30:00"` | **Date / Time** | JSON has no special date symbol, so dates are written as **strings** inside double quotes (`"..."`). |
+| `"nickname"` | `null` | **Null (Empty / None)** | Always lowercase `null` (**no quotes**!). |
+| `"hobbies"` | `["drawing", "football"]` | **Array (List)** | Wrapped in square brackets `[ ... ]`, with commas between items. |
 
 ---
 
-## The Danger of Quotes
+## 2. Writing Indented Multiline JSON in C# (`$@"..."`)
 
-What if Bob's message is:
+How do we write that exact indented JSON string inside our C# code?
 
-```text
-I said "hi"
-```
+Remember from Day 2 that when we use a multiline verbatim string (`@"..."` or `$@"..."`) in C#, the string itself starts and ends with a double quote (`"`).
 
-If we just glue it into our JSON, we get:
+Because JSON requires **real double quotes** around every key (`"name"`) and every string value (`"Alice"`), how do we write a double quote *inside* a C# `$@"..."` string without ending the string early?
 
-```json
-{"name":"Bob","message":"I said "hi"","time":"..."}
-```
+> **C# Rule — Doubling Quotes (`""`) Inside `$@"..."`:**
+> Inside a `@"..."` or `$@"..."` string, typing **two double quotes right next to each other (`""`)** tells C# to output **one single literal double quote (`"`)**!
 
-The `"` before `hi` **closes** the message too early, and the JSON is broken! JavaScript will fail to read it.
+And one more rule we saw in Day 10:
+> **C# Rule — Doubling Curly Braces (`{{` and `}}`) Inside `$@"..."`:**
+> Because `$@"..."` uses single `{variable}` braces to inject C# variables, we write **`{{`** at the very top of our JSON and **`}}`** at the very bottom so C# outputs literal `{` and `}` characters for our JSON object!
 
-This is the same kind of problem as Day 6, and the solution is the same idea: **encode** the text. In JSON, a quote inside text must be written as `\"`:
-
-```json
-{"name":"Bob","message":"I said \"hi\"","time":"..."}
-```
-
-C# does this for us:
+Let's see how clean and structured this looks in C#:
 
 ```csharp
-string message = HttpUtility.JavaScriptStringEncode(entry.Message, true);
-// The 'true' means: also put the "double quotes" around it.
+string name = "Alice";
+int age = 12;
+double score = 95.5;
+bool isMember = true;
+string joinDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+
+string json = $@"{{
+    ""name"": ""{name}"",
+    ""age"": {age},
+    ""score"": {score},
+    ""isMember"": {(isMember ? "true" : "false")},
+    ""joinDate"": ""{joinDate}"",
+    ""nickname"": null,
+    ""hobbies"": [
+        ""drawing"",
+        ""football""
+    ]
+}}";
 ```
 
-**The rule is the same as Day 6:** Every time you put user text into JSON, encode it.
+### Notice Two Important Details Above:
+1. **Quotes vs. No Quotes**:
+   - `""{name}""` and `""{joinDate}""` have `""` around them because strings and dates must be inside quotes in JSON.
+   - `{age}` and `{score}` have **no quotes** around them because numbers in JSON are never quoted!
+2. **Why `{(isMember ? "true" : "false")}` for Booleans?**
+   In C#, if you print a `bool` variable directly (`{isMember}`), C# capitalizes the first letter (`True` or `False`). However, JSON strictly requires **lowercase** `true` or `false`! Using `{(isMember ? "true" : "false")}` (or `isMember.ToString().ToLower()`) ensures it outputs lowercase `true` or `false`.
 
 ---
 
-## The Code
+## 3. Keeping JSON Strings Safe with `WebApp.JavaScriptStringEncode()`
 
-Update `Program.cs` with the following code. Look for the comments marked **`NEW IN DAY 12`**:
+Wait—what happens if `name` (or a bio/message string) contains a double quote (`"`) inside it?
+
+For example, suppose a student's status message is:
+```text
+I love "C#" programming!
+```
+
+If we plug that raw string directly into `""status"": ""{status}""`, the resulting JSON becomes:
+
+```json
+"status": "I love "C#" programming!"
+```
+
+Look closely at the quote right before `C#`: JSON thinks that quote is the **end** of the string, and your entire JSON breaks with a syntax error!
+
+Just like we used `WebApp.HtmlEncode()` in Day 6 to make text safe for HTML, **cshttp** provides **`WebApp.JavaScriptStringEncode(text)`** to make text safe for JSON!
+
+```csharp
+string rawStatus = @"I love ""C#"" programming!";
+string safeStatus = WebApp.JavaScriptStringEncode(rawStatus);
+```
+
+`WebApp.JavaScriptStringEncode()` automatically escapes any `"` inside the text into `\"` (and escapes backslashes `\` into `\\` and line breaks into `\n`), so the JSON string is guaranteed to never break!
+
+---
+
+## 4. Creating the `/api/student` Route (`HandleStudentApi`)
+
+Let's create our `HandleStudentApi()` method that builds our structured, indented JSON using `$@"..."` and sends it to the browser with the label **`Response.ContentType = "application/json";`**:
+
+```csharp
+        static void HandleStudentApi()
+        {
+            string name = WebApp.JavaScriptStringEncode("Alice");
+            string status = WebApp.JavaScriptStringEncode(@"Learning ""cshttp"" & JSON!");
+            int age = 12;
+            double score = 95.5;
+            bool isMember = true;
+            string joinDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+
+            string json = $@"{{
+    ""name"": ""{name}"",
+    ""status"": ""{status}"",
+    ""age"": {age},
+    ""score"": {score},
+    ""isMember"": {(isMember ? "true" : "false")},
+    ""joinDate"": ""{joinDate}"",
+    ""nickname"": null,
+    ""hobbies"": [
+        ""drawing"",
+        ""football""
+    ]
+}}";
+
+            Response.ContentType = "application/json";
+            Response.Write(json);
+        }
+```
+
+When you visit `http://localhost:8080/api/student` in your browser, your server sends back:
+
+```json
+{
+    "name": "Alice",
+    "status": "Learning \"cshttp\" & JSON!",
+    "age": 12,
+    "score": 95.5,
+    "isMember": true,
+    "joinDate": "2026-10-27 18:55:00",
+    "nickname": null,
+    "hobbies": [
+        "drawing",
+        "football"
+    ]
+}
+```
+
+---
+
+## 5. Reading JSON in JavaScript (`response.json()`)
+
+Now let's build `HandleHome()` so our Home page (`/`) fetches `/api/student` using JavaScript's `fetch()` and displays each property!
+
+In Day 11, we used `response.text()` to read plain text.
+
+Today, because `/api/student` returns **JSON**, we call **`response.json()`** instead!
+
+```javascript
+fetch('/api/student')
+    .then(function (response) {
+        return response.json(); // <-- Automatically parses the JSON text into a real JavaScript object!
+    })
+    .then(function (student) {
+        // Now we can access every property directly by name!
+        document.getElementById('studentName').textContent = student.name;
+        document.getElementById('studentStatus').textContent = student.status;
+        document.getElementById('studentAge').textContent = student.age;
+        document.getElementById('studentScore').textContent = student.score;
+        document.getElementById('studentMember').textContent = student.isMember ? 'Yes (Active Member)' : 'No';
+        document.getElementById('studentDate').textContent = student.joinDate;
+        document.getElementById('studentNickname').textContent = student.nickname === null ? '(None / null)' : student.nickname;
+        document.getElementById('studentHobbies').textContent = student.hobbies.join(', ');
+    });
+```
+
+Look how powerful `response.json()` is:
+- `student.name` gives you `"Alice"`.
+- `student.age` gives you the number `12`.
+- `student.isMember` gives you a real boolean (`true`), so we can use `student.isMember ? 'Yes' : 'No'`!
+- `student.nickname` is a real JavaScript `null`.
+- `student.hobbies` is a real JavaScript array (`["drawing", "football"]`), so `.join(', ')` turns it into `"drawing, football"`!
+
+---
+
+## 6. Complete Code for Day 12
+
+Here is the complete, clean `Program.cs` for Day 12, keeping only `/home`, `/api/student`, and `HandleNotFound()`:
 
 ```csharp
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Text;
 using cshttp;
 
-class GuestbookEntry
+namespace ConsoleApp1
 {
-    public string Name { get; set; }
-    public string Message { get; set; }
-    public DateTime Time { get; set; }
-}
-
-static class Program
-{
-    static List<GuestbookEntry> guestbookEntries = new List<GuestbookEntry>();
-    static string dataFile = WebApp.MapPath("~/guestbook.txt");
-
-    // The shared notepad text
-    static string noteText = "Hello! This is the shared notepad.\nEdit me and click Save.";
-
-    static void Main()
+    internal class Program
     {
-        LoadEntries();
-        Console.WriteLine("Guestbook file: " + dataFile);
-
-        WebApp.Run(8080, OnRequest);
-    }
-
-    static void LoadEntries()
-    {
-        if (!File.Exists(dataFile))
+        static void Main(string[] args)
         {
-            return;
+            WebApp.Run(8080, OnRequest);
         }
 
-        string[] lines = File.ReadAllLines(dataFile);
-        foreach (string line in lines)
+        static void OnRequest()
         {
-            string[] parts = line.Split(new char[] { '|' }, 3);
-            if (parts.Length != 3)
+            string path = Request.Path.ToLower();
+
+            switch (path)
             {
-                continue;
+                case "/":
+                case "/home":
+                    HandleHome();
+                    break;
+                case "/api/student":
+                    HandleStudentApi();
+                    break;
+                default:
+                    HandleNotFound();
+                    break;
             }
-
-            GuestbookEntry entry = new GuestbookEntry
-            {
-                Time = DateTime.ParseExact(parts[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                Name = parts[1],
-                Message = parts[2]
-            };
-            guestbookEntries.Add(entry);
         }
-    }
 
-    static void SaveEntry(GuestbookEntry entry)
-    {
-        string time = entry.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        string line = time + "|" + entry.Name + "|" + entry.Message;
-        File.AppendAllText(dataFile, line + Environment.NewLine);
-    }
-
-    static void OnRequest()
-    {
-        string path = Request.Path.ToLower();
-
-        switch (path)
+        static void RenderPage(string title, string bodyContent)
         {
-            case "/":
-            case "/home":
-                HandleHome();
-                return;
-            case "/guestbook":
-                HandleGuestbook();
-                return;
-            case "/cookies":
-                HandleCookies();
-                return;
-            case "/notepad":
-                HandleNotepad();
-                return;
-            case "/api/note":
-                HandleNoteApi();
-                return;
-            case "/live":
-                HandleLiveGuestbook(); // NEW IN DAY 12: the page
-                return;
-            case "/api/entries":
-                HandleEntriesApi(); // NEW IN DAY 12: JSON data only
-                return;
-            case "/greet":
-                HandleGreet();
-                return;
-            case "/about":
-                HandleAbout();
-                return;
-            case "/contact":
-                HandleContact();
-                return;
-            case "/style.css":
-                HandleStyle();
-                return;
-            case "/logo.svg":
-                HandleLogo();
-                return;
-            case "/hello.txt":
-                HandleHelloText();
-                return;
-            default:
-                HandleNotFound();
-                return;
-        }
-    }
-
-    static void HandleStyle()
-    {
-        Response.ContentType = "text/css";
-        Response.Write(@"
-body {
-    font-family: Arial, sans-serif;
-    max-width: 700px;
-    margin: 20px auto;
-    background: #fdfdfd;
-    color: #333;
-}
-nav {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-nav a {
-    color: #2b6cb0;
-    text-decoration: none;
-}
-nav a:hover {
-    text-decoration: underline;
-}
-h1 {
-    color: #2c5282;
-}
-footer {
-    color: gray;
-}
-.box {
-    background: #f9f9f9;
-    border: 1px solid #ddd;
-    padding: 15px;
-    margin-bottom: 15px;
-}");
-    }
-
-    static void HandleLogo()
-    {
-        Response.ContentType = "image/svg+xml";
-        Response.Write(@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""40"" height=""40"" viewBox=""0 0 40 40"">
-    <circle cx=""20"" cy=""20"" r=""18"" fill=""#2c5282"" />
-    <text x=""20"" y=""26"" font-size=""16"" font-family=""Arial"" fill=""white"" text-anchor=""middle"">C#</text>
-</svg>");
-    }
-
-    static void HandleHelloText()
-    {
-        Response.ContentType = "text/plain";
-        Response.Write("Hello! This is plain text.\n");
-        Response.Write("<b>This is NOT bold</b>, because the browser knows this is not HTML.\n");
-        Response.Write("Line breaks are kept exactly as they are.");
-    }
-
-    static void RenderPage(string title, string bodyContent)
-    {
-        string html = $@"<!DOCTYPE html>
+            string html = $@"<!DOCTYPE html>
 <html>
     <head>
         <title>{title}</title>
-        <link rel=""stylesheet"" href=""/style.css"" />
     </head>
     <body>
         <nav>
-            <img src=""/logo.svg"" alt=""Logo"" width=""40"" height=""40"" />
-            <a href=""/"">Home</a> |
-            <a href=""/guestbook"">Guestbook</a> |
-            <a href=""/live"">Live</a> |
-            <a href=""/cookies"">Cookies</a> |
-            <a href=""/notepad"">Notepad</a> |
-            <a href=""/greet"">Greet</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home</a> | 
+            <a href='/api/student' target='_blank'>View Raw /api/student JSON</a>
         </nav>
         <hr />
 
@@ -288,552 +279,117 @@ footer {
     </body>
 </html>";
 
-        Response.Write(html);
-        Response.End();
-    }
-
-   // A small helper that reads a cookie and decodes it.
-    // Returns null if the browser did not send this cookie.
-    static string GetCookieValue(string name)
-    {
-        HttpCookie cookie = Request.Cookies[name];
-        if (cookie == null)
-        {
-            return null;
-        }
-        return HttpUtility.UrlDecode(cookie.Value);
-    }
-
-   // The cookie playground
-    static void HandleCookies()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string action = Request.Form["action"];
-
-            if (action == "set-color")
-            {
-                // ISSUE or CHANGE: same name = the browser replaces the old value
-                string color = Request.Form["color"];
-                HttpCookie cookie = new HttpCookie("favorite_color", HttpUtility.UrlEncode(color));
-                cookie.Expires = DateTime.Now.AddDays(30);
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "delete-color")
-            {
-                // DELETE: send it again with an expiry date in the past
-                HttpCookie cookie = new HttpCookie("favorite_color", "");
-                cookie.Expires = DateTime.Now.AddDays(-1);
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "set-secret")
-            {
-                // HttpOnly: JavaScript in the browser is NOT allowed to read this cookie
-                HttpCookie cookie = new HttpCookie("secret_token", "ABC-123-XYZ");
-                cookie.Expires = DateTime.Now.AddDays(30);
-                cookie.HttpOnly = true;
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "delete-secret")
-            {
-                HttpCookie cookie = new HttpCookie("secret_token", "");
-                cookie.Expires = DateTime.Now.AddDays(-1);
-                Response.Cookies.Add(cookie);
-            }
-
-            Response.Redirect("/cookies");
-            return;
+            Response.Write(html);
         }
 
-        // READ on the server
-        string favoriteColor = GetCookieValue("favorite_color");
-        string secretToken = GetCookieValue("secret_token");
-
-        string colorText = favoriteColor == null ? "(no cookie)" : HttpUtility.HtmlEncode(favoriteColor);
-        string secretText = secretToken == null ? "(no cookie)" : HttpUtility.HtmlEncode(secretToken);
-
-        // Only allow colours from our own list, so nobody can put strange text into our style="..."
-        string boxColor = "white";
-        if (favoriteColor == "pink" || favoriteColor == "lightblue" || favoriteColor == "lightgreen")
+        // NEW IN DAY 12: Sends structured, indented JSON with strings, dates, numbers, booleans, null & array!
+        static void HandleStudentApi()
         {
-            boxColor = favoriteColor;
+            string name = WebApp.JavaScriptStringEncode("Alice");
+            string status = WebApp.JavaScriptStringEncode(@"Learning ""cshttp"" & JSON!");
+            int age = 12;
+            double score = 95.5;
+            bool isMember = true;
+            string joinDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+
+            string json = $@"{{
+    ""name"": ""{name}"",
+    ""status"": ""{status}"",
+    ""age"": {age},
+    ""score"": {score},
+    ""isMember"": {(isMember ? "true" : "false")},
+    ""joinDate"": ""{joinDate}"",
+    ""nickname"": null,
+    ""hobbies"": [
+        ""drawing"",
+        ""football""
+    ]
+}}";
+
+            Response.ContentType = "application/json";
+            Response.Write(json);
         }
 
-        string content = $@"
-            <h1>Cookie Playground</h1>
-
-            <div class=""box"" style=""background: {boxColor};"">
-                <h2>1. What the SERVER sees (C#)</h2>
-                <p>favorite_color = <b>{colorText}</b></p>
-                <p>secret_token = <b>{secretText}</b></p>
-            </div>
-
-            <div class=""box"">
-                <h2>2. What JAVASCRIPT sees (in the browser)</h2>
-                <pre id=""jsCookies""></pre>
-                <p><small>Notice: <b>secret_token</b> is missing here, because it is <b>HttpOnly</b>!</small></p>
-            </div>
-
-            <div class=""box"">
-                <h2>3. Favourite colour (a normal cookie)</h2>
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""set-color"" />
-                    <select name=""color"">
-                        <option value=""pink"">Pink</option>
-                        <option value=""lightblue"">Light Blue</option>
-                        <option value=""lightgreen"">Light Green</option>
-                    </select>
-                    <button type=""submit"">Set / Change Cookie</button>
-                </form>
-                <br />
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""delete-color"" />
-                    <button type=""submit"">Delete Cookie</button>
-                </form>
-            </div>
-
-            <div class=""box"">
-                <h2>4. Secret token (an HttpOnly cookie)</h2>
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""set-secret"" />
-                    <button type=""submit"">Set Secret Cookie</button>
-                </form>
-                <br />
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""delete-secret"" />
-                    <button type=""submit"">Delete Secret Cookie</button>
-                </form>
-            </div>
-
-            <script>
-                // READ in the browser: document.cookie holds every cookie JavaScript is allowed to see
-                var text = document.cookie;
-                if (text === '') {{
-                    text = '(no cookies visible to JavaScript)';
-                }}
-                // textContent shows the text safely, just like HtmlEncode does in C#
-                document.getElementById('jsCookies').textContent = text;
-            </script>";
-
-        RenderPage("Cookies", content);
-    }
-
-    // Sends or receives PLAIN TEXT. No HTML at all.
-    static void HandleNoteApi()
-    {
-        if (Request.HttpMethod == "POST")
+        // NEW IN DAY 12: Fetches /api/student and reads each JSON property using response.json()
+        static void HandleHome()
         {
-            // Read the raw body of the request: exactly the text the browser sent
-            string text;
-            using (StreamReader reader = new StreamReader(Request.InputStream, Encoding.UTF8))
-            {
-                text = reader.ReadToEnd();
-            }
+            string content = @"
+                <h1>Student Profile (Loaded via JSON)</h1>
+                <p>Click the button below to fetch structured JSON data from <code>/api/student</code>:</p>
 
-            noteText = text;
-
-            Console.WriteLine("Note saved (" + text.Length + " characters)");
-            Console.WriteLine("Request.Form has " + Request.Form.Count + " fields (the body is not a form!)");
-
-            Response.ContentType = "text/plain";
-            Response.Write("Saved! (" + text.Length + " characters)");
-            return;
-        }
-
-        // GET: send the current note as plain text
-        Response.ContentType = "text/plain";
-        Response.Write(noteText);
-    }
-
-    // The notepad page. JavaScript talks to /api/note without reloading the page.
-    static void HandleNotepad()
-    {
-        // A normal @"..." string (no $), so the JavaScript curly braces need no doubling
-        string content = @"
-            <h1>Shared Notepad</h1>
-            <p>Everyone visiting this website shares this one note.</p>
-
-            <div class=""box"">
-                <h2>The note (from the server)</h2>
-                <pre id=""noteView"" style=""background: white; border: 1px solid #ccc; padding: 10px; min-height: 60px;""></pre>
-                <button onclick=""loadNote()"">Reload from server</button>
-            </div>
-
-            <div class=""box"">
-                <h2>Edit the note</h2>
-                <textarea id=""noteEditor"" rows=""6"" style=""width: 100%;""></textarea>
+                <button onclick='loadStudent()'>Load / Refresh Student JSON</button>
                 <br /><br />
-                <button onclick=""saveNote()"">Save to server</button>
-                <span id=""status"" style=""color: green; margin-left: 10px;""></span>
-            </div>
 
-            <script>
-                var noteView = document.getElementById('noteView');
-                var noteEditor = document.getElementById('noteEditor');
-                var statusText = document.getElementById('status');
-
-                // 1. Ask the server for the note (GET), then show it
-                function loadNote() {
-                    fetch('/api/note')
-                        .then(function (response) {
-                            return response.text();   // read the reply as plain text
-                        })
-                        .then(function (text) {
-                            noteView.textContent = text;  // textContent = safe, shown exactly as-is
-                            noteEditor.value = text;
-                        });
-                }
-
-                // 2. Send the textarea's text to the server (POST), then reload it
-                function saveNote() {
-                    fetch('/api/note', {
-                        method: 'POST',
-                        body: noteEditor.value          // the raw text IS the request body
-                    })
-                        .then(function (response) {
-                            return response.text();
-                        })
-                        .then(function (reply) {
-                            statusText.textContent = reply;  // e.g. ""Saved! (42 characters)""
-                            loadNote();
-                        });
-                }
-
-                // Load the note once when the page opens
-                loadNote();
-            </script>";
-
-        RenderPage("Notepad", content);
-    }
-
-    // NEW IN DAY 12: Sends the guestbook entries as JSON
-    static void HandleEntriesApi()
-    {
-        StringBuilder json = new StringBuilder();
-        json.Append("[");
-        for (int i = 0; i < guestbookEntries.Count; i++)
-        {
-            GuestbookEntry entry = guestbookEntries[i];
-
-            // A comma goes BETWEEN items, not before the first one
-            if (i > 0)
-            {
-                json.Append(",");
-            }
-
-            // JavaScriptStringEncode(text, true) adds the "quotes" and escapes
-            // any " or \ or line break inside the text, so the JSON never breaks
-            string name = HttpUtility.JavaScriptStringEncode(entry.Name, true);
-            string message = HttpUtility.JavaScriptStringEncode(entry.Message, true);
-            string time = HttpUtility.JavaScriptStringEncode(entry.Time.ToString("yyyy-MM-dd HH:mm"), true);
-
-            json.Append("{");
-            json.Append("\"name\":" + name + ",");
-            json.Append("\"message\":" + message + ",");
-            json.Append("\"time\":" + time);
-            json.Append("}");
-        }
-        json.Append("]");
-
-        Response.ContentType = "application/json";
-        Response.Write(json.ToString());
-    }
-
-    // NEW IN DAY 12: A guestbook page that updates itself every 3 seconds
-    static void HandleLiveGuestbook()
-    {
-        string content = @"
-            <h1>Live Guestbook</h1>
-            <p>This list updates by itself every 3 seconds. Sign the <a href=""/guestbook"" target=""_blank"">Guestbook</a> in another tab and watch!</p>
-            <p id=""liveCount"" style=""color: gray;"">Loading...</p>
-            <ul id=""liveList""></ul>
-
-            <script>
-                var list = document.getElementById('liveList');
-                var countText = document.getElementById('liveCount');
-
-                function loadEntries() {
-                    fetch('/api/entries')
-                        .then(function (response) {
-                            return response.json();   // read the reply as JSON (not plain text)
-                        })
-                        .then(function (entries) {
-                            // 'entries' is now a real JavaScript array of objects!
-                            list.innerHTML = '';      // clear the old list (this is our own empty text, so it is safe)
-
-                            for (var i = 0; i < entries.length; i++) {
-                                var entry = entries[i];
-
-                                var li = document.createElement('li');
-                                li.style.marginBottom = '8px';
-
-                                var nameEl = document.createElement('b');
-                                nameEl.textContent = entry.name;          // textContent = safe
-
-                                var timeEl = document.createElement('small');
-                                timeEl.style.color = 'gray';
-                                timeEl.textContent = ' (' + entry.time + ')';
-
-                                var messageEl = document.createElement('div');
-                                messageEl.textContent = entry.message;
-
-                                li.appendChild(nameEl);
-                                li.appendChild(timeEl);
-                                li.appendChild(messageEl);
-                                list.appendChild(li);
-                            }
-
-                            countText.textContent = entries.length + ' entries (last updated ' + new Date().toLocaleTimeString() + ')';
-                        });
-                }
-
-                loadEntries();                      // load once now
-                setInterval(loadEntries, 3000);     // and again every 3000 ms (3 seconds)
-            </script>";
-
-        RenderPage("Live Guestbook", content);
-    }
-
-    static void HandleGuestbook()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string author = Request.Form["author"];
-            string comment = Request.Form["comment"];
-
-            if (!string.IsNullOrWhiteSpace(author) && !string.IsNullOrWhiteSpace(comment))
-            {
-                GuestbookEntry entry = new GuestbookEntry
-                {
-                    Name = author.Replace("|", "/").Replace("\r", " ").Replace("\n", " "),
-                    Message = comment.Replace("\r", " ").Replace("\n", " "),
-                    Time = DateTime.Now
-                };
-
-                guestbookEntries.Add(entry);
-                SaveEntry(entry);
-
-               // Remember the visitor's name for 30 days
-                HttpCookie nameCookie = new HttpCookie("guest_name", HttpUtility.UrlEncode(entry.Name));
-                nameCookie.Expires = DateTime.Now.AddDays(30);
-                Response.Cookies.Add(nameCookie);
-            }
-
-            Response.Redirect("/guestbook");
-            return;
-        }
-
-       // If we remember the visitor, greet them and fill in their name
-        string rememberedName = GetCookieValue("guest_name");
-        string welcomeText = "";
-        string nameValue = "";
-        if (!string.IsNullOrEmpty(rememberedName))
-        {
-            welcomeText = $"<p><b>Welcome back, {HttpUtility.HtmlEncode(rememberedName)}!</b></p>";
-            nameValue = HttpUtility.HtmlEncode(rememberedName); // Also encode inside value=""...""
-        }
-
-        StringBuilder listHtml = new StringBuilder();
-        listHtml.Append("<ul>");
-        foreach (GuestbookEntry entry in guestbookEntries)
-        {
-            string safeName = HttpUtility.HtmlEncode(entry.Name);
-            string safeMessage = HttpUtility.HtmlEncode(entry.Message);
-            string time = entry.Time.ToString("yyyy-MM-dd HH:mm");
-
-            listHtml.Append($@"
-                <li style=""margin-bottom: 8px;"">
-                    <b>{safeName}</b>
-                    <small style=""color: gray;"">({time})</small><br />
-                    {safeMessage}
-                </li>");
-        }
-        listHtml.Append("</ul>");
-
-        string content = $@"
-            <h1>Community Guestbook</h1>
-            {welcomeText}
-            <p>Leave a message for everyone visiting this site!</p>
-
-            <form action=""/guestbook"" method=""post"" class=""box"" style=""max-width: 450px;"">
-                <div>
-                    <label>Your Name:</label><br />
-                    <input type=""text"" name=""author"" value=""{nameValue}"" required style=""width: 100%;"" />
+                <div style='background: #f9f9f9; border: 1px solid #ddd; padding: 15px; max-width: 450px;'>
+                    <p><b>Name (String):</b> <span id='studentName'>-</span></p>
+                    <p><b>Status (Escaped String):</b> <span id='studentStatus'>-</span></p>
+                    <p><b>Age (Integer Number):</b> <span id='studentAge'>-</span></p>
+                    <p><b>Score (Decimal Number):</b> <span id='studentScore'>-</span></p>
+                    <p><b>Is Member (Boolean):</b> <span id='studentMember'>-</span></p>
+                    <p><b>Join Date (Date String):</b> <span id='studentDate'>-</span></p>
+                    <p><b>Nickname (Null):</b> <span id='studentNickname'>-</span></p>
+                    <p><b>Hobbies (Array):</b> <span id='studentHobbies'>-</span></p>
                 </div>
-                <br />
-                <div>
-                    <label>Your Comment:</label><br />
-                    <textarea name=""comment"" rows=""3"" required style=""width: 100%;""></textarea>
-                </div>
-                <br />
-                <button type=""submit"">Sign Guestbook</button>
-            </form>
 
-            <hr />
-            <h2>Recent Entries ({count})</h2>
-            {listHtml.ToString()}";
+                <script>
+                    function loadStudent() {
+                        fetch('/api/student')
+                            .then(function (response) {
+                                return response.json(); // Parse the JSON text into a JavaScript object!
+                            })
+                            .then(function (student) {
+                                document.getElementById('studentName').textContent = student.name;
+                                document.getElementById('studentStatus').textContent = student.status;
+                                document.getElementById('studentAge').textContent = student.age;
+                                document.getElementById('studentScore').textContent = student.score;
+                                document.getElementById('studentMember').textContent = student.isMember ? 'Yes (Active Member)' : 'No';
+                                document.getElementById('studentDate').textContent = student.joinDate;
+                                document.getElementById('studentNickname').textContent = student.nickname === null ? '(None / null)' : student.nickname;
+                                document.getElementById('studentHobbies').textContent = student.hobbies.join(', ');
+                            });
+                    }
 
-        RenderPage("Guestbook", content);
-    }
+                    // Load automatically when the page opens
+                    loadStudent();
+                </script>";
 
-    static void HandleContact()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string senderName = Request.Form["sender"];
-            string email = Request.Form["email"];
-            string message = Request.Form["message"];
-
-            Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
-
-            string safeName = HttpUtility.HtmlEncode(senderName);
-            string safeEmail = HttpUtility.HtmlEncode(email);
-            string safeMessage = HttpUtility.HtmlEncode(message);
-
-            string thankYouContent = $@"
-                <h1>Thank You, {safeName}!</h1>
-                <p>We received your message and will reply to <b>{safeEmail}</b> soon.</p>
-                <div style=""background: #f0f0f0; padding: 10px; border-radius: 4px;"">
-                    <i>""{safeMessage}""</i>
-                </div>
-                <p><a href=""/contact"">Send another message</a></p>";
-
-            RenderPage("Message Received", thankYouContent);
-            return;
+            RenderPage("Home", content);
         }
 
-        string formContent = @"
-            <h1>Contact Us</h1>
-            <p>Send us a message below:</p>
-            <form action=""/contact"" method=""post"">
-                <div>
-                    <label>Your Name:</label><br />
-                    <input type=""text"" name=""sender"" required style=""width: 300px;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Email Address:</label><br />
-                    <input type=""email"" name=""email"" required style=""width: 300px;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Message:</label><br />
-                    <textarea name=""message"" rows=""5"" cols=""40"" required></textarea>
-                </div>
-                <br />
-                <button type=""submit"">Send Message</button>
-            </form>";
-
-        RenderPage("Contact", formContent);
-    }
-
-    static void HandleGreet()
-    {
-        string name = Request.QueryString["name"];
-        string greetingMessage;
-
-        if (string.IsNullOrEmpty(name))
+        static void HandleNotFound()
         {
-            greetingMessage = "<p>Please enter your name below, or try clicking a quick link!</p>";
+            Response.StatusCode = 404;
+            string content = @"
+                <h1>404 Not Found</h1>
+                <p>The page that you are looking for does not exist.</p>";
+
+            RenderPage("404 Not Found", content);
         }
-        else
-        {
-            string safeName = HttpUtility.HtmlEncode(name);
-            greetingMessage = $"<h2>Hello, {safeName}! Welcome to C# Web Development!</h2>";
-        }
-
-        string content = $@"
-            <h1>Interactive Greeting</h1>
-            {greetingMessage}
-
-            <form action=""/greet"" method=""get"">
-                <label>Your Name:</label>
-                <input type=""text"" name=""name"" placeholder=""Type your name..."" />
-                <button type=""submit"">Say Hello</button>
-            </form>";
-
-        RenderPage("Greet", content);
-    }
-
-    static void HandleHome()
-    {
-        string content = @"
-            <h1>Welcome Home</h1>
-            <p>Try the <a href=""/cookies"">Cookie Playground</a>, then sign the <a href=""/guestbook"">Guestbook</a> twice. The second time, it remembers you!</p>";
-
-        RenderPage("Home", content);
-    }
-
-    static void HandleAbout()
-    {
-        string content = @"
-            <h1>About Us</h1>
-            <p>We build fast, zero-dependency web apps in C#.</p>";
-
-        RenderPage("About Us", content);
-    }
-
-    static void HandleNotFound()
-    {
-        Response.StatusCode = 404;
-        string content = @"
-            <h1>404 Not Found</h1>
-            <p>The page you are looking for does not exist.</p>";
-
-        RenderPage("404 Not Found", content);
     }
 }
 ```
 
 ---
 
-## Test It in Your Browser
+## 7. Test It in Your Browser
 
-### 1. Look at the JSON
-
-Visit `http://localhost:8080/api/entries`.
-
-You see your guestbook entries as JSON text. (Chrome, Edge, and Firefox may show a **"Pretty-print"** checkbox or a nice tree view, because we labelled it `application/json`.)
-
-### 2. Break It on Purpose (Then See It Survive)
-
-1. Go to the **Guestbook** and post a comment with quotes and a backslash: `I said "hi" \o/`
-2. Visit `/api/entries` again. You will see `\"hi\"` and `\\o/` — the text was encoded, so the JSON is still valid.
-
-### 3. The Live Guestbook
-
-1. Visit `http://localhost:8080/live`. You see all entries, and **"last updated ..."** changes every 3 seconds.
-2. Click the **Guestbook** link in the text (it opens in a **new tab**). Post a new comment there.
-3. Switch back to the **Live** tab. Within 3 seconds, the new comment appears **by itself** — no reload!
-4. Press `F12` → **Network**. You will see a new `entries` request every 3 seconds.
+1. Run the application (`dotnet run` or press **Start** in Visual Studio) and visit `http://localhost:8080/`.
+2. First, click **View Raw /api/student JSON** in the navigation bar (or visit `http://localhost:8080/api/student`).
+   - Because we formatted our `$@"..."` string with clean indentation and set `Response.ContentType = "application/json"`, you can clearly see every JSON data type (`"Alice"`, `12`, `95.5`, `true`, `null`, and `["drawing", "football"]`)!
+   - Notice how `"status"` shows `"Learning \"cshttp\" & JSON!"`—`WebApp.JavaScriptStringEncode()` escaped the inner quotes automatically!
+3. Now go back to `http://localhost:8080/`.
+   - All 8 fields of the Student Profile Card are populated automatically by `loadStudent()`!
+   - Click **Load / Refresh Student JSON** a few times—watch the seconds in **Join Date** update live without reloading the page!
 
 ---
 
-## `response.text()` vs `response.json()`
+## 8. Quick Comparison: `response.text()` vs. `response.json()`
 
-| | Day 11 | Day 12 |
+| Feature | Day 11 (Plain Text) | Day 12 (Structured JSON) |
 | :--- | :--- | :--- |
-| Server sends | plain text | JSON text |
-| Content-Type | `text/plain` | `application/json` |
-| JavaScript reads it with | `response.text()` | `response.json()` |
-| JavaScript gets | one string | a real array of objects: `entries[0].name` |
+| **C# `Response.ContentType`** | `"text/plain"` | `"application/json"` |
+| **What C# sends** | One flat string (`"Buy milk..."`) | Structured `{ "key": value }` text |
+| **How JavaScript reads it** | `response.text()` | `response.json()` |
+| **What JavaScript receives** | A single `string` | A real JavaScript object (`student.name`, `student.score`, `student.isMember`) |
 
----
-
-## Why Build JSON by Hand?
-
-Real projects usually use a **JSON library** (like `System.Text.Json` or `Newtonsoft.Json`) that turns a `List<GuestbookEntry>` into JSON with one line of code. We'll meet one tomorrow, in Day 13.
-
-We built it by hand today so you can **see** that JSON is just text with a shape — there is no magic. Once you understand that, using a library is easy.
-
----
-
-## Summary
-
-- **JSON** is plain text with structure: `[ ]` for lists, `{ }` for objects, `"name":value` for properties.
-- Always **encode** user text that goes into JSON: `HttpUtility.JavaScriptStringEncode(text, true)`.
-- Label it: `Response.ContentType = "application/json";`
-- In JavaScript: `fetch(url).then(function (r) { return r.json(); })`
-- Show user text with `textContent`, never with `innerHTML`.
-
-In **Day 13**, we will let a library called **Newtonsoft.Json** do all this hard work for us — turning a whole `List<GuestbookEntry>` into JSON with **one line** of code.
+In **Day 13**, we will learn how a popular C# library called **Newtonsoft.Json** can automatically convert any C# `class` or `List<T>` into formatted JSON in **one single line of code**—so you don't even have to write the `""` quotes or `{ }` braces by hand!

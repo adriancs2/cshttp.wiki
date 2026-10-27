@@ -1,253 +1,74 @@
 # Day 10: Remembering Visitors (Cookies)
 
-Here is a surprising fact about the web: **the server has no memory of who you are.**
+Here is a surprising fact about how the web works: **by default, a web server has zero memory of who you are!**
 
-Every request is like a phone call from a stranger. When you post a guestbook comment and then open the guestbook again, the server has no idea that it is *you* again. That is why you have to type your name **every single time**.
+Every HTTP request is like a phone call from a complete stranger. Even if you visited a website 5 seconds ago, when you click to the next page, the server has no idea that the second request came from the same person as the first request!
 
-So how do websites remember that you are logged in, or what language you prefer? They use **cookies**.
+So how do websites remember that you are logged in, what items are in your shopping cart, or whether you prefer Light Mode or Dark Mode? They use **Cookies**.
 
-A **cookie** is a small note (a name and a value) that the **server gives to the browser**. The browser keeps the note, and **sends it back to the server with every request** after that.
+A **Cookie** is a small note (a `name` and a `value`) that the **server hands to the browser**. The browser saves that note on the visitor's computer, and **automatically sends it back to the server with every single request** after that!
 
 ```text
-1. Server  -->  Browser:   "Please remember: guest_name = Alice"
-2. Browser  -->  Server:   (every next request) "By the way, guest_name = Alice"
+1. Server  -->  Browser:   "Please remember this note: favorite_color = pink"
+2. Browser -->  Server:    (On every future request) "Here is my note: favorite_color = pink"
 ```
+
+Today, we will build an interactive **Cookie Playground** (`/cookies`) step by step! We will:
+1. **Start with a clean, minimal `Program.cs`** (only `/` and `/cookies`) so we can focus 100% on Cookies.
+2. **Issue (create) and change a cookie** using `Response.Cookies.Add(new HttpCookie(...))`.
+3. **Read a cookie on the C# server** using `Request.Cookies["name"]`.
+4. **Delete a cookie** by setting its expiration date in the past (`DateTime.Now.AddDays(-1)`).
+5. **Protect sensitive cookies from JavaScript** using `cookie.HttpOnly = true`, and see the difference between `Request.Cookies` (C#) and `document.cookie` (JavaScript)!
 
 ---
 
-## What You Will Learn Today
+## 1. Starting with a Clean Foundation
 
-1. **Issue a cookie** (server → browser): `Response.Cookies.Add(new HttpCookie("name", "value"))`.
-2. **Read a cookie on the server**: `Request.Cookies["name"]`.
-3. **Read a cookie in the browser** with JavaScript: `document.cookie`.
-4. **Change a cookie**: send a new cookie with the **same name**.
-5. **Delete a cookie**: send it again with an **expiry date in the past**.
-6. **`HttpOnly`**: A cookie that JavaScript is **not allowed** to read (for secret things like login tokens).
-7. **Use it for real**: the guestbook remembers your name and fills it in for you.
-
----
-
-## Cookie Basics in C#
-
-### 1. Issuing a Cookie
-
-```csharp
-HttpCookie cookie = new HttpCookie("favorite_color", "pink");
-cookie.Expires = DateTime.Now.AddDays(30);   // Keep it for 30 days
-Response.Cookies.Add(cookie);
-```
-
-- If you **don't** set `Expires`, it is a **session cookie**: the browser forgets it when you close the browser.
-- If you **do** set `Expires`, the browser keeps it until that date, even after a restart.
-
-### 2. Reading a Cookie on the Server
-
-```csharp
-HttpCookie cookie = Request.Cookies["favorite_color"];
-if (cookie != null)
-{
-    string color = cookie.Value;   // "pink"
-}
-```
-
-If the browser doesn't have that cookie, `Request.Cookies["..."]` gives you `null`. Always check!
-
-### 3. Changing a Cookie
-
-There is no "edit" command. You simply issue a **new cookie with the same name**, and the browser replaces the old one.
-
-### 4. Deleting a Cookie
-
-There is also no "delete" command! Instead, you send the cookie again with an **expiry date in the past**. The browser sees that it has already expired and throws it away:
-
-```csharp
-HttpCookie cookie = new HttpCookie("favorite_color", "");
-cookie.Expires = DateTime.Now.AddDays(-1);   // Yesterday = already expired
-Response.Cookies.Add(cookie);
-```
-
-### 5. Cookies Can't Hold Every Character
-
-A cookie value **cannot** contain some characters, like `;` (it is used to separate cookies) or line breaks. Since visitors can type anything, we wrap the value with `HttpUtility.UrlEncode(...)` when saving, and `HttpUtility.UrlDecode(...)` when reading. For example, `Mary Jane` is stored as `Mary+Jane`.
-
----
-
-## The Code
-
-Update `Program.cs` with the following code. Look for the comments marked **`NEW IN DAY 10`**:
+Just like Day 9, let's start with a clean, lightweight `Program.cs` that has only our **Home page (`/`)**, our **Cookies page (`/cookies`)**, our **404 Not Found page**, and **`RenderPage()`**:
 
 ```csharp
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Text;
 using cshttp;
 
-class GuestbookEntry
+namespace ConsoleApp1
 {
-    public string Name { get; set; }
-    public string Message { get; set; }
-    public DateTime Time { get; set; }
-}
-
-static class Program
-{
-    static List<GuestbookEntry> guestbookEntries = new List<GuestbookEntry>();
-    static string dataFile = WebApp.MapPath("~/guestbook.txt");
-
-    static void Main()
+    internal class Program
     {
-        LoadEntries();
-        Console.WriteLine("Guestbook file: " + dataFile);
-
-        WebApp.Run(8080, OnRequest);
-    }
-
-    static void LoadEntries()
-    {
-        if (!File.Exists(dataFile))
+        static void Main(string[] args)
         {
-            return;
+            WebApp.Run(8080, OnRequest);
         }
 
-        string[] lines = File.ReadAllLines(dataFile);
-        foreach (string line in lines)
+        static void OnRequest()
         {
-            string[] parts = line.Split(new char[] { '|' }, 3);
-            if (parts.Length != 3)
+            string path = Request.Path.ToLower();
+
+            switch (path)
             {
-                continue;
+                case "/":
+                case "/home":
+                    HandleHome();
+                    break;
+                case "/cookies":
+                    HandleCookies();
+                    break;
+                default:
+                    HandleNotFound();
+                    break;
             }
-
-            GuestbookEntry entry = new GuestbookEntry
-            {
-                Time = DateTime.ParseExact(parts[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                Name = parts[1],
-                Message = parts[2]
-            };
-            guestbookEntries.Add(entry);
         }
-    }
 
-    static void SaveEntry(GuestbookEntry entry)
-    {
-        string time = entry.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        string line = time + "|" + entry.Name + "|" + entry.Message;
-        File.AppendAllText(dataFile, line + Environment.NewLine);
-    }
-
-    static void OnRequest()
-    {
-        string path = Request.Path.ToLower();
-
-        switch (path)
+        static void RenderPage(string title, string bodyContent)
         {
-            case "/":
-            case "/home":
-                HandleHome();
-                return;
-            case "/guestbook":
-                HandleGuestbook();
-                return;
-            case "/cookies":
-                HandleCookies(); // NEW IN DAY 10
-                return;
-            case "/greet":
-                HandleGreet();
-                return;
-            case "/about":
-                HandleAbout();
-                return;
-            case "/contact":
-                HandleContact();
-                return;
-            case "/style.css":
-                HandleStyle();
-                return;
-            case "/logo.svg":
-                HandleLogo();
-                return;
-            case "/hello.txt":
-                HandleHelloText();
-                return;
-            default:
-                HandleNotFound();
-                return;
-        }
-    }
-
-    static void HandleStyle()
-    {
-        Response.ContentType = "text/css";
-        Response.Write(@"
-body {
-    font-family: Arial, sans-serif;
-    max-width: 700px;
-    margin: 20px auto;
-    background: #fdfdfd;
-    color: #333;
-}
-nav {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-nav a {
-    color: #2b6cb0;
-    text-decoration: none;
-}
-nav a:hover {
-    text-decoration: underline;
-}
-h1 {
-    color: #2c5282;
-}
-footer {
-    color: gray;
-}
-.box {
-    background: #f9f9f9;
-    border: 1px solid #ddd;
-    padding: 15px;
-    margin-bottom: 15px;
-}");
-    }
-
-    static void HandleLogo()
-    {
-        Response.ContentType = "image/svg+xml";
-        Response.Write(@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""40"" height=""40"" viewBox=""0 0 40 40"">
-    <circle cx=""20"" cy=""20"" r=""18"" fill=""#2c5282"" />
-    <text x=""20"" y=""26"" font-size=""16"" font-family=""Arial"" fill=""white"" text-anchor=""middle"">C#</text>
-</svg>");
-    }
-
-    static void HandleHelloText()
-    {
-        Response.ContentType = "text/plain";
-        Response.Write("Hello! This is plain text.\n");
-        Response.Write("<b>This is NOT bold</b>, because the browser knows this is not HTML.\n");
-        Response.Write("Line breaks are kept exactly as they are.");
-    }
-
-    static void RenderPage(string title, string bodyContent)
-    {
-        string html = $@"<!DOCTYPE html>
+            string html = $@"<!DOCTYPE html>
 <html>
     <head>
         <title>{title}</title>
-        <link rel=""stylesheet"" href=""/style.css"" />
     </head>
     <body>
         <nav>
-            <img src=""/logo.svg"" alt=""Logo"" width=""40"" height=""40"" />
-            <a href=""/"">Home</a> |
-            <a href=""/guestbook"">Guestbook</a> |
-            <a href=""/cookies"">Cookies</a> |
-            <a href=""/greet"">Greet</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home</a> | 
+            <a href='/cookies'>Cookies</a>
         </nav>
         <hr />
 
@@ -260,372 +81,490 @@ footer {
     </body>
 </html>";
 
-        Response.Write(html);
-        Response.End();
-    }
-
-    // NEW IN DAY 10: A small helper that reads a cookie and decodes it.
-    // Returns null if the browser did not send this cookie.
-    static string GetCookieValue(string name)
-    {
-        HttpCookie cookie = Request.Cookies[name];
-        if (cookie == null)
-        {
-            return null;
-        }
-        return HttpUtility.UrlDecode(cookie.Value);
-    }
-
-    // NEW IN DAY 10: The cookie playground
-    static void HandleCookies()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string action = Request.Form["action"];
-
-            if (action == "set-color")
-            {
-                // ISSUE or CHANGE: same name = the browser replaces the old value
-                string color = Request.Form["color"];
-                HttpCookie cookie = new HttpCookie("favorite_color", HttpUtility.UrlEncode(color));
-                cookie.Expires = DateTime.Now.AddDays(30);
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "delete-color")
-            {
-                // DELETE: send it again with an expiry date in the past
-                HttpCookie cookie = new HttpCookie("favorite_color", "");
-                cookie.Expires = DateTime.Now.AddDays(-1);
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "set-secret")
-            {
-                // HttpOnly: JavaScript in the browser is NOT allowed to read this cookie
-                HttpCookie cookie = new HttpCookie("secret_token", "ABC-123-XYZ");
-                cookie.Expires = DateTime.Now.AddDays(30);
-                cookie.HttpOnly = true;
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "delete-secret")
-            {
-                HttpCookie cookie = new HttpCookie("secret_token", "");
-                cookie.Expires = DateTime.Now.AddDays(-1);
-                Response.Cookies.Add(cookie);
-            }
-
-            Response.Redirect("/cookies");
-            return;
+            Response.Write(html);
         }
 
-        // READ on the server
-        string favoriteColor = GetCookieValue("favorite_color");
-        string secretToken = GetCookieValue("secret_token");
-
-        string colorText = favoriteColor == null ? "(no cookie)" : HttpUtility.HtmlEncode(favoriteColor);
-        string secretText = secretToken == null ? "(no cookie)" : HttpUtility.HtmlEncode(secretToken);
-
-        // Only allow colours from our own list, so nobody can put strange text into our style="..."
-        string boxColor = "white";
-        if (favoriteColor == "pink" || favoriteColor == "lightblue" || favoriteColor == "lightgreen")
+        static void HandleHome()
         {
-            boxColor = favoriteColor;
+            string content = @"
+                <h1>Welcome Home</h1>
+                <p>Click on <a href='/cookies'>Cookies</a> in the menu to open the Cookie Playground!</p>";
+
+            RenderPage("Home", content);
         }
 
-        string content = $@"
-            <h1>Cookie Playground</h1>
-
-            <div class=""box"" style=""background: {boxColor};"">
-                <h2>1. What the SERVER sees (C#)</h2>
-                <p>favorite_color = <b>{colorText}</b></p>
-                <p>secret_token = <b>{secretText}</b></p>
-            </div>
-
-            <div class=""box"">
-                <h2>2. What JAVASCRIPT sees (in the browser)</h2>
-                <pre id=""jsCookies""></pre>
-                <p><small>Notice: <b>secret_token</b> is missing here, because it is <b>HttpOnly</b>!</small></p>
-            </div>
-
-            <div class=""box"">
-                <h2>3. Favourite colour (a normal cookie)</h2>
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""set-color"" />
-                    <select name=""color"">
-                        <option value=""pink"">Pink</option>
-                        <option value=""lightblue"">Light Blue</option>
-                        <option value=""lightgreen"">Light Green</option>
-                    </select>
-                    <button type=""submit"">Set / Change Cookie</button>
-                </form>
-                <br />
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""delete-color"" />
-                    <button type=""submit"">Delete Cookie</button>
-                </form>
-            </div>
-
-            <div class=""box"">
-                <h2>4. Secret token (an HttpOnly cookie)</h2>
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""set-secret"" />
-                    <button type=""submit"">Set Secret Cookie</button>
-                </form>
-                <br />
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""delete-secret"" />
-                    <button type=""submit"">Delete Secret Cookie</button>
-                </form>
-            </div>
-
-            <script>
-                // READ in the browser: document.cookie holds every cookie JavaScript is allowed to see
-                var text = document.cookie;
-                if (text === '') {{
-                    text = '(no cookies visible to JavaScript)';
-                }}
-                // textContent shows the text safely, just like HtmlEncode does in C#
-                document.getElementById('jsCookies').textContent = text;
-            </script>";
-
-        RenderPage("Cookies", content);
-    }
-
-    static void HandleGuestbook()
-    {
-        if (Request.HttpMethod == "POST")
+        static void HandleNotFound()
         {
-            string author = Request.Form["author"];
-            string comment = Request.Form["comment"];
+            Response.StatusCode = 404;
+            string content = @"
+                <h1>404 Not Found</h1>
+                <p>The page that you are looking for does not exist.</p>";
 
-            if (!string.IsNullOrWhiteSpace(author) && !string.IsNullOrWhiteSpace(comment))
-            {
-                GuestbookEntry entry = new GuestbookEntry
-                {
-                    Name = author.Replace("|", "/").Replace("\r", " ").Replace("\n", " "),
-                    Message = comment.Replace("\r", " ").Replace("\n", " "),
-                    Time = DateTime.Now
-                };
-
-                guestbookEntries.Add(entry);
-                SaveEntry(entry);
-
-                // NEW IN DAY 10: Remember the visitor's name for 30 days
-                HttpCookie nameCookie = new HttpCookie("guest_name", HttpUtility.UrlEncode(entry.Name));
-                nameCookie.Expires = DateTime.Now.AddDays(30);
-                Response.Cookies.Add(nameCookie);
-            }
-
-            Response.Redirect("/guestbook");
-            return;
+            RenderPage("404 Not Found", content);
         }
-
-        // NEW IN DAY 10: If we remember the visitor, greet them and fill in their name
-        string rememberedName = GetCookieValue("guest_name");
-        string welcomeText = "";
-        string nameValue = "";
-        if (!string.IsNullOrEmpty(rememberedName))
-        {
-            welcomeText = $"<p><b>Welcome back, {HttpUtility.HtmlEncode(rememberedName)}!</b></p>";
-            nameValue = HttpUtility.HtmlEncode(rememberedName); // Also encode inside value=""...""
-        }
-
-        StringBuilder listHtml = new StringBuilder();
-        listHtml.Append("<ul>");
-        foreach (GuestbookEntry entry in guestbookEntries)
-        {
-            string safeName = HttpUtility.HtmlEncode(entry.Name);
-            string safeMessage = HttpUtility.HtmlEncode(entry.Message);
-            string time = entry.Time.ToString("yyyy-MM-dd HH:mm");
-
-            listHtml.Append($@"
-                <li style=""margin-bottom: 8px;"">
-                    <b>{safeName}</b>
-                    <small style=""color: gray;"">({time})</small><br />
-                    {safeMessage}
-                </li>");
-        }
-        listHtml.Append("</ul>");
-
-        string content = $@"
-            <h1>Community Guestbook</h1>
-            {welcomeText}
-            <p>Leave a message for everyone visiting this site!</p>
-
-            <form action=""/guestbook"" method=""post"" class=""box"" style=""max-width: 450px;"">
-                <div>
-                    <label>Your Name:</label><br />
-                    <input type=""text"" name=""author"" value=""{nameValue}"" required style=""width: 100%;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Your Comment:</label><br />
-                    <textarea name=""comment"" rows=""3"" required style=""width: 100%;""></textarea>
-                </div>
-                <br />
-                <button type=""submit"">Sign Guestbook</button>
-            </form>
-
-            <hr />
-            <h2>Recent Entries ({count})</h2>
-            {listHtml.ToString()}";
-
-        RenderPage("Guestbook", content);
-    }
-
-    static void HandleContact()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string senderName = Request.Form["sender"];
-            string email = Request.Form["email"];
-            string message = Request.Form["message"];
-
-            Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
-
-            string safeName = HttpUtility.HtmlEncode(senderName);
-            string safeEmail = HttpUtility.HtmlEncode(email);
-            string safeMessage = HttpUtility.HtmlEncode(message);
-
-            string thankYouContent = $@"
-                <h1>Thank You, {safeName}!</h1>
-                <p>We received your message and will reply to <b>{safeEmail}</b> soon.</p>
-                <div style=""background: #f0f0f0; padding: 10px; border-radius: 4px;"">
-                    <i>""{safeMessage}""</i>
-                </div>
-                <p><a href=""/contact"">Send another message</a></p>";
-
-            RenderPage("Message Received", thankYouContent);
-            return;
-        }
-
-        string formContent = @"
-            <h1>Contact Us</h1>
-            <p>Send us a message below:</p>
-            <form action=""/contact"" method=""post"">
-                <div>
-                    <label>Your Name:</label><br />
-                    <input type=""text"" name=""sender"" required style=""width: 300px;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Email Address:</label><br />
-                    <input type=""email"" name=""email"" required style=""width: 300px;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Message:</label><br />
-                    <textarea name=""message"" rows=""5"" cols=""40"" required></textarea>
-                </div>
-                <br />
-                <button type=""submit"">Send Message</button>
-            </form>";
-
-        RenderPage("Contact", formContent);
-    }
-
-    static void HandleGreet()
-    {
-        string name = Request.QueryString["name"];
-        string greetingMessage;
-
-        if (string.IsNullOrEmpty(name))
-        {
-            greetingMessage = "<p>Please enter your name below, or try clicking a quick link!</p>";
-        }
-        else
-        {
-            string safeName = HttpUtility.HtmlEncode(name);
-            greetingMessage = $"<h2>Hello, {safeName}! Welcome to C# Web Development!</h2>";
-        }
-
-        string content = $@"
-            <h1>Interactive Greeting</h1>
-            {greetingMessage}
-
-            <form action=""/greet"" method=""get"">
-                <label>Your Name:</label>
-                <input type=""text"" name=""name"" placeholder=""Type your name..."" />
-                <button type=""submit"">Say Hello</button>
-            </form>";
-
-        RenderPage("Greet", content);
-    }
-
-    static void HandleHome()
-    {
-        string content = @"
-            <h1>Welcome Home</h1>
-            <p>Try the <a href=""/cookies"">Cookie Playground</a>, then sign the <a href=""/guestbook"">Guestbook</a> twice. The second time, it remembers you!</p>";
-
-        RenderPage("Home", content);
-    }
-
-    static void HandleAbout()
-    {
-        string content = @"
-            <h1>About Us</h1>
-            <p>We build fast, zero-dependency web apps in C#.</p>";
-
-        RenderPage("About Us", content);
-    }
-
-    static void HandleNotFound()
-    {
-        Response.StatusCode = 404;
-        string content = @"
-            <h1>404 Not Found</h1>
-            <p>The page you are looking for does not exist.</p>";
-
-        RenderPage("404 Not Found", content);
     }
 }
 ```
 
-> **Note about `{{` and `}}`:** Inside a C# `$@"..."` string, `{` and `}` are used for `{variables}`. The JavaScript in our page also uses curly braces for its `if`. To write a real `{` or `}`, we type it **twice**: `{{` and `}}`. C# turns them back into single braces when it builds the page.
+---
+
+## 2. How to Create, Read, Change, and Delete Cookies in C#
+
+Before we write `HandleCookies()`, let's look at the four basic cookie operations in **cshttp**:
+
+### Operation 1: Issuing (Creating) a Cookie
+To send a cookie from the server to the visitor's browser, create an `HttpCookie` object and add it to `Response.Cookies`:
+
+```csharp
+HttpCookie cookie = new HttpCookie("favorite_color", "pink");
+cookie.Expires = DateTime.Now.AddDays(30); // Keep it for 30 days
+Response.Cookies.Add(cookie);
+```
+
+- **What does `cookie.Expires` do?**
+  - If you **do not** set `Expires`, the cookie is a **Session Cookie**: the browser keeps it only while the browser window is open, and erases it as soon as the visitor closes their browser.
+  - If you **do** set `Expires` (for example, `DateTime.Now.AddDays(30)`), the browser saves it to disk and remembers it for 30 days—even if the visitor closes their browser or restarts their computer!
+
+### Operation 2: Reading a Cookie on the Server
+When the browser makes its next request, it sends its cookies back to the server inside `Request.Cookies`:
+
+```csharp
+HttpCookie cookie = Request.Cookies["favorite_color"];
+if (cookie != null)
+{
+    string color = cookie.Value; // "pink"
+}
+```
+
+> **Always check for `null`!**
+> When a brand-new visitor opens your website for the first time, their browser does not have the `"favorite_color"` cookie yet, so `Request.Cookies["favorite_color"]` returns `null`.
+
+To make reading cookies super convenient, let's add a tiny helper method called `GetCookieValue(string name)` to `class Program`:
+
+```csharp
+        // Returns the cookie's value, or null if the browser did not send this cookie
+        static string GetCookieValue(string name)
+        {
+            HttpCookie cookie = Request.Cookies[name];
+            if (cookie == null)
+            {
+                return null;
+            }
+            return WebApp.UrlDecode(cookie.Value);
+        }
+```
+
+*(Why `WebApp.UrlDecode`? Because cookie values in HTTP headers cannot contain special characters like `;` or spaces. Using `WebApp.UrlEncode` when saving a cookie and `WebApp.UrlDecode` when reading it ensures any text is stored safely!)*
+
+### Operation 3: Changing a Cookie
+There is no special "edit" command for cookies. To change a cookie's value, you simply issue a **new `HttpCookie` with the exact same name** (`"favorite_color"`), and the browser automatically overwrites the old value!
+
+### Operation 4: Deleting a Cookie
+How do you tell the browser to delete a cookie? You send a cookie with the same name, but set its `Expires` date to the **past** (such as yesterday: `DateTime.Now.AddDays(-1)`):
+
+```csharp
+HttpCookie cookie = new HttpCookie("favorite_color", "");
+cookie.Expires = DateTime.Now.AddDays(-1); // Yesterday = already expired!
+Response.Cookies.Add(cookie);
+```
+
+As soon as the browser receives a cookie whose expiration date has already passed, it immediately deletes the cookie!
 
 ---
 
-## Test It in Your Browser
+## 3. Normal Cookies vs. `HttpOnly` Secret Cookies
 
-### The Cookie Playground
+By default, cookies stored in the browser can be read in **two places**:
+1. **By the C# Server** (via `Request.Cookies` on every request).
+2. **By JavaScript running inside the browser** (via `document.cookie`).
 
-1. Run the app (`dotnet run`) and visit `http://localhost:8080/cookies`.
-2. At first, both the server and JavaScript say **(no cookie)**.
-3. **Issue:** Choose **Pink** and click **Set / Change Cookie**. The box turns pink. The server sees `favorite_color = pink`, and JavaScript sees `favorite_color=pink`.
-4. **Change:** Choose **Light Green** and click again. The value is replaced — there is still only **one** `favorite_color` cookie.
-5. **HttpOnly:** Click **Set Secret Cookie**. The **server** sees `secret_token`, but **JavaScript does not**! This is why login cookies should always be `HttpOnly`: even if a bad script gets into your page, it cannot steal them.
-6. **Delete:** Click **Delete Cookie** and **Delete Secret Cookie**. Both disappear.
-7. **Keep it:** Set the colour again, then close the browser completely and open the page again. The colour is still there, because we set `Expires` to 30 days.
+That is fine for harmless preferences like `favorite_color = pink`.
 
-### Look Inside the Browser
+However, what if a cookie holds a **secret login token** (`secret_token = ABC-123-XYZ`) that proves the user is logged into their bank account? We **never** want JavaScript in the browser to be able to read a login token (remember the `<script>` XSS attacks from Day 6!).
 
-Press `F12` to open the developer tools:
+To hide a cookie from JavaScript while still letting the C# server read it, we set one property:
 
-- **Chrome / Edge:** go to **Application** → **Cookies** → `http://localhost:8080`
-- **Firefox:** go to **Storage** → **Cookies**
+```csharp
+HttpCookie cookie = new HttpCookie("secret_token", "ABC-123-XYZ");
+cookie.Expires = DateTime.Now.AddDays(30);
+cookie.HttpOnly = true; // <-- JavaScript is NOT allowed to see this cookie!
+Response.Cookies.Add(cookie);
+```
 
-You can see every cookie, its value, its expiry date, and a tick in the **HttpOnly** column for `secret_token`.
-
-### The Guestbook Remembers You
-
-1. Visit `http://localhost:8080/guestbook` and sign it with your name.
-2. After the page reloads, you see **"Welcome back, (your name)!"** and the name box is already filled in.
-3. Open the guestbook in a **private / incognito window**: it does not know you, because that window has its own cookies.
+When `cookie.HttpOnly = true`, the browser still sends `secret_token` to our C# server on every HTTP request, but completely hides it from JavaScript's `document.cookie`!
 
 ---
 
-## Summary
+## 4. Building `HandleCookies()` — Part 1: Reading & Displaying Cookies (`GET`)
 
-| I want to... | C# code |
+Let's build `HandleCookies()` in two steps. First, let's write the `GET` part that reads `favorite_color` and `secret_token` on the server, and displays:
+1. **Box 1**: What the **C# Server** sees (`Request.Cookies`).
+2. **Box 2**: What **JavaScript in the Browser** sees (`document.cookie`).
+
+```csharp
+        static void HandleCookies()
+        {
+            // 1. Read both cookies on the C# server
+            string favoriteColor = GetCookieValue("favorite_color");
+            string secretToken = GetCookieValue("secret_token");
+
+            string colorText = favoriteColor == null ? "(no cookie)" : WebApp.HtmlEncode(favoriteColor);
+            string secretText = secretToken == null ? "(no cookie)" : WebApp.HtmlEncode(secretToken);
+
+            // 2. If favorite_color is one of our valid colors, use it as the background color of Box 1!
+            string boxColor = "white";
+            if (favoriteColor == "pink" || favoriteColor == "lightblue" || favoriteColor == "lightgreen")
+            {
+                boxColor = favoriteColor;
+            }
+
+            string content = $@"
+                <h1>Cookie Playground</h1>
+
+                <div style='background: {boxColor}; border: 1px solid #ccc; padding: 15px; margin-bottom: 15px;'>
+                    <h2>1. What the SERVER sees (C#)</h2>
+                    <p>favorite_color = <b>{colorText}</b></p>
+                    <p>secret_token = <b>{secretText}</b></p>
+                </div>
+
+                <div style='background: #f9f9f9; border: 1px solid #ccc; padding: 15px; margin-bottom: 15px;'>
+                    <h2>2. What JAVASCRIPT sees (in the browser)</h2>
+                    <pre id='jsCookies'></pre>
+                    <p><small>Notice: <b>secret_token</b> never appears here, because it is <b>HttpOnly</b>!</small></p>
+                </div>
+
+                <script>
+                    var text = document.cookie;
+                    if (text === '') {{
+                        text = '(no cookies visible to JavaScript)';
+                    }}
+                    document.getElementById('jsCookies').textContent = text;
+                </script>";
+
+            RenderPage("Cookies", content);
+        }
+```
+
+> **C# Tip — Why did we write `{{` and `}}` inside `<script>`?**
+> Because `content` is an interpolated C# string (`$@"..."`), single curly braces `{...}` are used by C# to insert variables (like `{boxColor}`). When we want to write a *literal* `{` or `}` character for JavaScript's `if (text === '') { ... }`, we type it twice (`{{` and `}}`) so C# knows to output a real `{` and `}` into the HTML!
+
+---
+
+## 5. Building `HandleCookies()` — Part 2: Adding Forms to Set & Delete Cookies (`POST`)
+
+Now let's add the buttons and forms so the visitor can test setting, changing, and deleting both `favorite_color` and `secret_token`!
+
+Since we have **four different buttons** on the same `/cookies` page:
+1. **Set / Change Favourite Colour** (`action='set-color'`)
+2. **Delete Favourite Colour** (`action='delete-color'`)
+3. **Set Secret Cookie** (`action='set-secret'`)
+4. **Delete Secret Cookie** (`action='delete-secret'`)
+
+How does our C# `POST` handler know *which* of the four buttons the visitor clicked?
+
+Each `<form>` includes a **hidden input field** (`<input type='hidden' name='action' value='...' />`):
+
+```html
+<!-- Form 1: Set / Change Color -->
+<form action='/cookies' method='post'>
+    <input type='hidden' name='action' value='set-color' />
+    <select name='color'>
+        <option value='pink'>Pink</option>
+        <option value='lightblue'>Light Blue</option>
+        <option value='lightgreen'>Light Green</option>
+    </select>
+    <button type='submit'>Set / Change Cookie</button>
+</form>
+
+<!-- Form 2: Delete Color -->
+<form action='/cookies' method='post'>
+    <input type='hidden' name='action' value='delete-color' />
+    <button type='submit'>Delete Cookie</button>
+</form>
+```
+
+When the visitor clicks a button, our C# code reads `string action = Request.Form["action"];` and runs the matching `if / else if` block:
+
+```csharp
+            if (Request.HttpMethod == "POST")
+            {
+                string action = Request.Form["action"];
+
+                if (action == "set-color")
+                {
+                    // ISSUE or CHANGE: same name = the browser replaces the old value
+                    string color = Request.Form["color"];
+                    HttpCookie cookie = new HttpCookie("favorite_color", WebApp.UrlEncode(color));
+                    cookie.Expires = DateTime.Now.AddDays(30);
+                    Response.Cookies.Add(cookie);
+                }
+                else if (action == "delete-color")
+                {
+                    // DELETE: send it again with an expiry date in the past
+                    HttpCookie cookie = new HttpCookie("favorite_color", "");
+                    cookie.Expires = DateTime.Now.AddDays(-1);
+                    Response.Cookies.Add(cookie);
+                }
+                else if (action == "set-secret")
+                {
+                    // HttpOnly: JavaScript in the browser is NOT allowed to read this cookie
+                    HttpCookie cookie = new HttpCookie("secret_token", "ABC-123-XYZ");
+                    cookie.Expires = DateTime.Now.AddDays(30);
+                    cookie.HttpOnly = true;
+                    Response.Cookies.Add(cookie);
+                }
+                else if (action == "delete-secret")
+                {
+                    HttpCookie cookie = new HttpCookie("secret_token", "");
+                    cookie.Expires = DateTime.Now.AddDays(-1);
+                    Response.Cookies.Add(cookie);
+                }
+
+                Response.Redirect("/cookies");
+                return;
+            }
+```
+
+---
+
+## 6. Complete Code for Day 10
+
+Here is the complete, self-contained `Program.cs` for Day 10:
+
+```csharp
+using System;
+using cshttp;
+
+namespace ConsoleApp1
+{
+    internal class Program
+    {
+        static void Main(string[] args)
+        {
+            WebApp.Run(8080, OnRequest);
+        }
+
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                    HandleHome();
+                    break;
+                case "/cookies":
+                    HandleCookies();
+                    break;
+                default:
+                    HandleNotFound();
+                    break;
+            }
+        }
+
+        static void RenderPage(string title, string bodyContent)
+        {
+            string html = $@"<!DOCTYPE html>
+<html>
+    <head>
+        <title>{title}</title>
+    </head>
+    <body>
+        <nav>
+            <a href='/'>Home</a> | 
+            <a href='/cookies'>Cookies</a>
+        </nav>
+        <hr />
+
+        {bodyContent}
+
+        <hr />
+        <footer>
+            <small>Server Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}</small>
+        </footer>
+    </body>
+</html>";
+
+            Response.Write(html);
+        }
+
+        // NEW IN DAY 10: A small helper that reads a cookie and decodes it.
+        // Returns null if the browser did not send this cookie.
+        static string GetCookieValue(string name)
+        {
+            HttpCookie cookie = Request.Cookies[name];
+            if (cookie == null)
+            {
+                return null;
+            }
+            return WebApp.UrlDecode(cookie.Value);
+        }
+
+        // NEW IN DAY 10: The Cookie Playground
+        static void HandleCookies()
+        {
+            if (Request.HttpMethod == "POST")
+            {
+                string action = Request.Form["action"];
+
+                if (action == "set-color")
+                {
+                    // ISSUE or CHANGE: same name = the browser replaces the old value
+                    string color = Request.Form["color"];
+                    HttpCookie cookie = new HttpCookie("favorite_color", WebApp.UrlEncode(color));
+                    cookie.Expires = DateTime.Now.AddDays(30);
+                    Response.Cookies.Add(cookie);
+                }
+                else if (action == "delete-color")
+                {
+                    // DELETE: send it again with an expiry date in the past
+                    HttpCookie cookie = new HttpCookie("favorite_color", "");
+                    cookie.Expires = DateTime.Now.AddDays(-1);
+                    Response.Cookies.Add(cookie);
+                }
+                else if (action == "set-secret")
+                {
+                    // HttpOnly: JavaScript in the browser is NOT allowed to read this cookie
+                    HttpCookie cookie = new HttpCookie("secret_token", "ABC-123-XYZ");
+                    cookie.Expires = DateTime.Now.AddDays(30);
+                    cookie.HttpOnly = true;
+                    Response.Cookies.Add(cookie);
+                }
+                else if (action == "delete-secret")
+                {
+                    HttpCookie cookie = new HttpCookie("secret_token", "");
+                    cookie.Expires = DateTime.Now.AddDays(-1);
+                    Response.Cookies.Add(cookie);
+                }
+
+                Response.Redirect("/cookies");
+                return;
+            }
+
+            // READ on the server
+            string favoriteColor = GetCookieValue("favorite_color");
+            string secretToken = GetCookieValue("secret_token");
+
+            string colorText = favoriteColor == null ? "(no cookie)" : WebApp.HtmlEncode(favoriteColor);
+            string secretText = secretToken == null ? "(no cookie)" : WebApp.HtmlEncode(secretToken);
+
+            // Only allow colours from our own list
+            string boxColor = "white";
+            if (favoriteColor == "pink" || favoriteColor == "lightblue" || favoriteColor == "lightgreen")
+            {
+                boxColor = favoriteColor;
+            }
+
+            string content = $@"
+                <h1>Cookie Playground</h1>
+
+                <div style='background: {boxColor}; border: 1px solid #ccc; padding: 15px; margin-bottom: 15px;'>
+                    <h2>1. What the SERVER sees (C#)</h2>
+                    <p>favorite_color = <b>{colorText}</b></p>
+                    <p>secret_token = <b>{secretText}</b></p>
+                </div>
+
+                <div style='background: #f9f9f9; border: 1px solid #ccc; padding: 15px; margin-bottom: 15px;'>
+                    <h2>2. What JAVASCRIPT sees (in the browser)</h2>
+                    <pre id='jsCookies'></pre>
+                    <p><small>Notice: <b>secret_token</b> is missing here, because it is <b>HttpOnly</b>!</small></p>
+                </div>
+
+                <div style='background: #f9f9f9; border: 1px solid #ccc; padding: 15px; margin-bottom: 15px;'>
+                    <h2>3. Favourite Colour (a normal cookie)</h2>
+                    <form action='/cookies' method='post'>
+                        <input type='hidden' name='action' value='set-color' />
+                        <select name='color'>
+                            <option value='pink'>Pink</option>
+                            <option value='lightblue'>Light Blue</option>
+                            <option value='lightgreen'>Light Green</option>
+                        </select>
+                        <button type='submit'>Set / Change Cookie</button>
+                    </form>
+                    <br />
+                    <form action='/cookies' method='post'>
+                        <input type='hidden' name='action' value='delete-color' />
+                        <button type='submit'>Delete Cookie</button>
+                    </form>
+                </div>
+
+                <div style='background: #f9f9f9; border: 1px solid #ccc; padding: 15px; margin-bottom: 15px;'>
+                    <h2>4. Secret Token (an HttpOnly cookie)</h2>
+                    <form action='/cookies' method='post'>
+                        <input type='hidden' name='action' value='set-secret' />
+                        <button type='submit'>Set Secret Cookie</button>
+                    </form>
+                    <br />
+                    <form action='/cookies' method='post'>
+                        <input type='hidden' name='action' value='delete-secret' />
+                        <button type='submit'>Delete Secret Cookie</button>
+                    </form>
+                </div>
+
+                <script>
+                    // READ in the browser: document.cookie holds every cookie JavaScript is allowed to see
+                    var text = document.cookie;
+                    if (text === '') {{
+                        text = '(no cookies visible to JavaScript)';
+                    }}
+                    document.getElementById('jsCookies').textContent = text;
+                </script>";
+
+            RenderPage("Cookies", content);
+        }
+
+        static void HandleHome()
+        {
+            string content = @"
+                <h1>Welcome Home</h1>
+                <p>Click on <a href='/cookies'>Cookies</a> in the menu to open the Cookie Playground!</p>";
+
+            RenderPage("Home", content);
+        }
+
+        static void HandleNotFound()
+        {
+            Response.StatusCode = 404;
+            string content = @"
+                <h1>404 Not Found</h1>
+                <p>The page that you are looking for does not exist.</p>";
+
+            RenderPage("404 Not Found", content);
+        }
+    }
+}
+```
+
+---
+
+## 7. Test It in Your Browser
+
+1. Run the application (`dotnet run` or press **Start** in Visual Studio) and visit `http://localhost:8080/cookies`.
+2. At first, both **Box 1 (Server)** and **Box 2 (JavaScript)** say `(no cookie)`.
+3. **Issue a Cookie**: In Box 3, choose **Pink** and click **Set / Change Cookie**.
+   - Box 1 turns pink and shows `favorite_color = pink`.
+   - Box 2 shows `favorite_color=pink`.
+4. **Change a Cookie**: Choose **Light Green** and click **Set / Change Cookie** again. The old cookie value is replaced with `lightgreen`!
+5. **Test `HttpOnly` Security**: In Box 4, click **Set Secret Cookie**.
+   - Look at **Box 1 (Server)**: C# sees `secret_token = ABC-123-XYZ`!
+   - Look at **Box 2 (JavaScript)**: `secret_token` is **completely invisible** to JavaScript because we set `cookie.HttpOnly = true`!
+6. **Inspect Cookies in Browser DevTools**:
+   - Press `F12` in your browser to open Developer Tools.
+   - In Chrome / Edge, click the **Application** tab → **Cookies** → `http://localhost:8080` (in Firefox, click **Storage** → **Cookies**).
+   - You will see a table listing `favorite_color` and `secret_token`, their expiration dates (30 days from today), and a checkmark under the **HttpOnly** column for `secret_token`!
+7. **Delete the Cookies**: Click **Delete Cookie** and **Delete Secret Cookie**—both cookies immediately disappear from the page and from the F12 Cookies table!
+
+---
+
+## 8. Quick Reference Summary
+
+| Goal | C# Code |
 | :--- | :--- |
-| Issue (create) a cookie | `Response.Cookies.Add(new HttpCookie("name", "value"))` |
-| Keep it after the browser closes | `cookie.Expires = DateTime.Now.AddDays(30);` |
-| Read it on the server | `Request.Cookies["name"]` (check for `null`!) |
-| Read it in the browser | JavaScript: `document.cookie` |
-| Change it | Issue a new cookie with the **same name** |
-| Delete it | Issue it again with `Expires` in the **past** |
-| Hide it from JavaScript | `cookie.HttpOnly = true;` |
+| **Issue (create) or change a cookie** | `HttpCookie c = new HttpCookie("name", "value");`<br/>`Response.Cookies.Add(c);` |
+| **Keep cookie after browser closes** | `c.Expires = DateTime.Now.AddDays(30);` |
+| **Read a cookie on the server** | `HttpCookie c = Request.Cookies["name"];` *(check `if (c != null)`!)* |
+| **Delete a cookie** | Issue it again with `c.Expires = DateTime.Now.AddDays(-1);` |
+| **Hide cookie from JavaScript (`XSS` protection)** | `c.HttpOnly = true;` |
 
-**Important:** The visitor can see and change their own cookies (you just did it with F12!). Never store secrets like passwords in a cookie, and never fully trust a cookie value — treat it like any other user input.
-
-In **Day 11**, we will use JavaScript's `fetch` to talk to our C# server **without reloading the page**, starting with the simplest thing possible: plain text.
+In **Day 11**, we will learn how JavaScript's `fetch()` function lets our web page talk to our C# server **in the background without reloading the page**!

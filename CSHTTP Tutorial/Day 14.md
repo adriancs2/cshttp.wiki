@@ -7,7 +7,7 @@ Congratulations! You have learned a lot in 13 days:
 | 0–2 | Running a server, routing with `switch`, a shared page template |
 | 3–4 | Reading user input with GET (`QueryString`) and POST (`Form`) |
 | 5 | Storing data in a server-side `List` and the Post-Redirect-Get pattern |
-| 6 | Keeping your site safe with `HttpUtility.HtmlEncode` |
+| 6 | Keeping your site safe with `WebApp.HtmlEncode` |
 | 7 | Designing your own `class` |
 | 8 | Saving to a file |
 | 9 | Content types: CSS, pictures, plain text |
@@ -254,7 +254,7 @@ static class Program
 
         foreach (TodoItem item in todoItems)
         {
-            string safeText = HttpUtility.HtmlEncode(item.Text);
+            string safeText = WebApp.HtmlEncode(item.Text);
             string cssClass = item.Done ? "done" : "";
             string toggleLabel = item.Done ? "Undo" : "Done";
 

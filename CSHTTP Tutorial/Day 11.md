@@ -1,255 +1,87 @@
-# Day 11: Talking to the Server Without Reloading (fetch + Plain Text)
+# Day 11: Talking to the Server Without Reloading (`fetch` + Plain Text)
 
-Until now, every time we sent something to the server (clicking a link, submitting a form), the **whole page reloaded**.
+Up to Day 10, every single time we sent data to the server (clicking a link or submitting an HTML `<form>`), **the entire web page reloaded**!
 
-Modern websites often update just a **small part** of the page: a chat message appears, a "Saved!" label pops up, a counter changes. The page itself never reloads. This is done with JavaScript's **`fetch`**.
+Modern web applications, however, often update **just one small box on the screen** without ever reloading the page: a chat message pops up, a "Saved!" status label appears, or a live counter updates smoothly.
 
-`fetch` lets JavaScript in the browser send a request to our C# server **in the background**, get the reply, and put it somewhere on the page.
+How does a web page talk to the C# server in the background without reloading? By using JavaScript's built-in **`fetch()`** function!
 
-Today we keep things as simple as possible: the server sends **just plain text**, and the browser sends **just plain text**. No HTML, no forms. (In Day 12, we'll upgrade to JSON.)
+Today, we will build a live **Shared Notepad** on our home page (`/`, `/home`, or `/notepad`). We will keep the communication as simple as possible: JavaScript and our C# server will pass **pure plain text** back and forth!
 
----
-
-## What You Will Learn Today
-
-1. **An "API" route**: A route that returns **data** (here: plain text), not a web page.
-2. **`fetch('/api/note')`**: JavaScript asks the server for something, without reloading the page.
-3. **`response.text()`**: Reads the server's reply as plain text.
-4. **`<pre>` and `textContent`**: Shows the text **exactly** as it is, line breaks and all — and safely.
-5. **`fetch(url, { method: 'POST', body: text })`**: JavaScript **sends** plain text to the server.
-6. **`Request.InputStream`**: How the C# server reads that raw text (the request **body**).
+In Day 11, we will:
+1. **Start with a clean, minimal `Program.cs`** where `/`, `/home`, and `/notepad` all open our Shared Notepad page.
+2. **Understand the difference between a Page Route (`/notepad`) and an API Data Route (`/api/note`)**.
+3. **Create `HandleNoteApi()`** so our server can send and receive raw plain text (`Request.BodyText`).
+4. **Use `fetch('/api/note')` in JavaScript** to load and display the note without reloading the page.
+5. **Use `fetch('/api/note', { method: 'POST', body: ... })`** to save edited text back to the server in the background!
 
 ---
 
-## Two Kinds of Routes
+## 1. Two Kinds of Routes: Page Routes vs. API Routes
 
-| Route | Who uses it? | What it returns |
+In our Shared Notepad app, our `switch (path)` statement will only need two main handlers (plus `HandleNotFound()`):
+
+| Route | Who calls it? | What our C# server returns |
 | :--- | :--- | :--- |
-| `/notepad` | A **person** in the browser | A full HTML page |
-| `/api/note` | **JavaScript** on that page | Just the plain text of the note |
+| `/`, `/home`, `/notepad` | A **human visitor** opening the website | A complete **HTML page** (`text/html`) containing the text boxes, buttons, and `<script>` |
+| `/api/note` | **JavaScript (`fetch`)** running in the background | **Only the raw plain text** of the note (`text/plain`) — zero HTML tags! |
 
-Many developers start API routes with `/api/` so it's easy to tell them apart. That's just a habit, not a rule.
-
----
-
-## How the Server Reads Plain Text
-
-In Day 4, the browser sent a **form**, and we read it with `Request.Form["fieldName"]`. A form body looks like this:
-
-```text
-sender=Alice&email=alice%40example.com&message=Hello
-```
-
-Today, `fetch` sends the text **as it is** — no names, no `=`, no `&`:
-
-```text
-Buy milk
-Call grandma
-```
-
-There are no field names, so `Request.Form` is **empty**. Instead, we read the whole body ourselves:
-
-```csharp
-string text;
-using (StreamReader reader = new StreamReader(Request.InputStream, Encoding.UTF8))
-{
-    text = reader.ReadToEnd();
-}
-```
-
-- `Request.InputStream` is the raw body that the browser sent.
-- `StreamReader` turns those raw bytes into text, using UTF-8 (so emoji and other languages work).
-- `ReadToEnd()` reads everything, from the first character to the last.
-- `using (...) { }` makes sure the reader is closed when we are done.
+> **Why does `/api/note` start with `/api/`?**
+> In web development, a route that returns raw data for code (like JavaScript) instead of a full HTML page for humans is called an **API endpoint**. Naming it `/api/note` makes it easy to see at a glance which routes are pages and which routes are data endpoints!
 
 ---
 
-## The Code
+## 2. Starting with Our Clean Skeleton
 
-Update `Program.cs` with the following code. Look for the comments marked **`NEW IN DAY 11`**:
+Let's start with a clean `Program.cs` that stores our shared `noteText` in server memory (`static string noteText`) and routes `/`, `/home`, and `/notepad` to `HandleNotepad()`:
 
 ```csharp
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Text;
 using cshttp;
 
-class GuestbookEntry
+namespace ConsoleApp1
 {
-    public string Name { get; set; }
-    public string Message { get; set; }
-    public DateTime Time { get; set; }
-}
-
-static class Program
-{
-    static List<GuestbookEntry> guestbookEntries = new List<GuestbookEntry>();
-    static string dataFile = WebApp.MapPath("~/guestbook.txt");
-
-    // NEW IN DAY 11: The shared notepad text
-    static string noteText = "Hello! This is the shared notepad.\nEdit me and click Save.";
-
-    static void Main()
+    internal class Program
     {
-        LoadEntries();
-        Console.WriteLine("Guestbook file: " + dataFile);
+        // NEW IN DAY 11: The shared notepad text stored in server memory!
+        static string noteText = "Hello! This is the shared notepad.\nEdit me and click Save.";
 
-        WebApp.Run(8080, OnRequest);
-    }
-
-    static void LoadEntries()
-    {
-        if (!File.Exists(dataFile))
+        static void Main(string[] args)
         {
-            return;
+            WebApp.Run(8080, OnRequest);
         }
 
-        string[] lines = File.ReadAllLines(dataFile);
-        foreach (string line in lines)
+        static void OnRequest()
         {
-            string[] parts = line.Split(new char[] { '|' }, 3);
-            if (parts.Length != 3)
+            string path = Request.Path.ToLower();
+
+            switch (path)
             {
-                continue;
+                case "/":
+                case "/home":
+                case "/notepad":
+                    HandleNotepad();
+                    break;
+                case "/api/note":
+                    HandleNoteApi();
+                    break;
+                default:
+                    HandleNotFound();
+                    break;
             }
-
-            GuestbookEntry entry = new GuestbookEntry
-            {
-                Time = DateTime.ParseExact(parts[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                Name = parts[1],
-                Message = parts[2]
-            };
-            guestbookEntries.Add(entry);
         }
-    }
 
-    static void SaveEntry(GuestbookEntry entry)
-    {
-        string time = entry.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        string line = time + "|" + entry.Name + "|" + entry.Message;
-        File.AppendAllText(dataFile, line + Environment.NewLine);
-    }
-
-    static void OnRequest()
-    {
-        string path = Request.Path.ToLower();
-
-        switch (path)
+        static void RenderPage(string title, string bodyContent)
         {
-            case "/":
-            case "/home":
-                HandleHome();
-                return;
-            case "/guestbook":
-                HandleGuestbook();
-                return;
-            case "/cookies":
-                HandleCookies();
-                return;
-            case "/notepad":
-                HandleNotepad(); // NEW IN DAY 11: the page
-                return;
-            case "/api/note":
-                HandleNoteApi(); // NEW IN DAY 11: plain text only, no HTML
-                return;
-            case "/greet":
-                HandleGreet();
-                return;
-            case "/about":
-                HandleAbout();
-                return;
-            case "/contact":
-                HandleContact();
-                return;
-            case "/style.css":
-                HandleStyle();
-                return;
-            case "/logo.svg":
-                HandleLogo();
-                return;
-            case "/hello.txt":
-                HandleHelloText();
-                return;
-            default:
-                HandleNotFound();
-                return;
-        }
-    }
-
-    static void HandleStyle()
-    {
-        Response.ContentType = "text/css";
-        Response.Write(@"
-body {
-    font-family: Arial, sans-serif;
-    max-width: 700px;
-    margin: 20px auto;
-    background: #fdfdfd;
-    color: #333;
-}
-nav {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-nav a {
-    color: #2b6cb0;
-    text-decoration: none;
-}
-nav a:hover {
-    text-decoration: underline;
-}
-h1 {
-    color: #2c5282;
-}
-footer {
-    color: gray;
-}
-.box {
-    background: #f9f9f9;
-    border: 1px solid #ddd;
-    padding: 15px;
-    margin-bottom: 15px;
-}");
-    }
-
-    static void HandleLogo()
-    {
-        Response.ContentType = "image/svg+xml";
-        Response.Write(@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""40"" height=""40"" viewBox=""0 0 40 40"">
-    <circle cx=""20"" cy=""20"" r=""18"" fill=""#2c5282"" />
-    <text x=""20"" y=""26"" font-size=""16"" font-family=""Arial"" fill=""white"" text-anchor=""middle"">C#</text>
-</svg>");
-    }
-
-    static void HandleHelloText()
-    {
-        Response.ContentType = "text/plain";
-        Response.Write("Hello! This is plain text.\n");
-        Response.Write("<b>This is NOT bold</b>, because the browser knows this is not HTML.\n");
-        Response.Write("Line breaks are kept exactly as they are.");
-    }
-
-    static void RenderPage(string title, string bodyContent)
-    {
-        string html = $@"<!DOCTYPE html>
+            string html = $@"<!DOCTYPE html>
 <html>
     <head>
         <title>{title}</title>
-        <link rel=""stylesheet"" href=""/style.css"" />
     </head>
     <body>
         <nav>
-            <img src=""/logo.svg"" alt=""Logo"" width=""40"" height=""40"" />
-            <a href=""/"">Home</a> |
-            <a href=""/guestbook"">Guestbook</a> |
-            <a href=""/cookies"">Cookies</a> |
-            <a href=""/notepad"">Notepad</a> |
-            <a href=""/greet"">Greet</a> |
-            <a href=""/about"">About</a> |
-            <a href=""/contact"">Contact</a>
+            <a href='/'>Home (Notepad)</a> | 
+            <a href='/api/note' target='_blank'>View Raw /api/note</a>
         </nav>
         <hr />
 
@@ -262,488 +94,384 @@ footer {
     </body>
 </html>";
 
-        Response.Write(html);
-        Response.End();
-    }
-
-   // A small helper that reads a cookie and decodes it.
-    // Returns null if the browser did not send this cookie.
-    static string GetCookieValue(string name)
-    {
-        HttpCookie cookie = Request.Cookies[name];
-        if (cookie == null)
-        {
-            return null;
-        }
-        return HttpUtility.UrlDecode(cookie.Value);
-    }
-
-   // The cookie playground
-    static void HandleCookies()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string action = Request.Form["action"];
-
-            if (action == "set-color")
-            {
-                // ISSUE or CHANGE: same name = the browser replaces the old value
-                string color = Request.Form["color"];
-                HttpCookie cookie = new HttpCookie("favorite_color", HttpUtility.UrlEncode(color));
-                cookie.Expires = DateTime.Now.AddDays(30);
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "delete-color")
-            {
-                // DELETE: send it again with an expiry date in the past
-                HttpCookie cookie = new HttpCookie("favorite_color", "");
-                cookie.Expires = DateTime.Now.AddDays(-1);
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "set-secret")
-            {
-                // HttpOnly: JavaScript in the browser is NOT allowed to read this cookie
-                HttpCookie cookie = new HttpCookie("secret_token", "ABC-123-XYZ");
-                cookie.Expires = DateTime.Now.AddDays(30);
-                cookie.HttpOnly = true;
-                Response.Cookies.Add(cookie);
-            }
-            else if (action == "delete-secret")
-            {
-                HttpCookie cookie = new HttpCookie("secret_token", "");
-                cookie.Expires = DateTime.Now.AddDays(-1);
-                Response.Cookies.Add(cookie);
-            }
-
-            Response.Redirect("/cookies");
-            return;
+            Response.Write(html);
         }
 
-        // READ on the server
-        string favoriteColor = GetCookieValue("favorite_color");
-        string secretToken = GetCookieValue("secret_token");
-
-        string colorText = favoriteColor == null ? "(no cookie)" : HttpUtility.HtmlEncode(favoriteColor);
-        string secretText = secretToken == null ? "(no cookie)" : HttpUtility.HtmlEncode(secretToken);
-
-        // Only allow colours from our own list, so nobody can put strange text into our style="..."
-        string boxColor = "white";
-        if (favoriteColor == "pink" || favoriteColor == "lightblue" || favoriteColor == "lightgreen")
+        static void HandleNotFound()
         {
-            boxColor = favoriteColor;
+            Response.StatusCode = 404;
+            string content = @"
+                <h1>404 Not Found</h1>
+                <p>The page that you are looking for does not exist.</p>";
+
+            RenderPage("404 Not Found", content);
         }
-
-        string content = $@"
-            <h1>Cookie Playground</h1>
-
-            <div class=""box"" style=""background: {boxColor};"">
-                <h2>1. What the SERVER sees (C#)</h2>
-                <p>favorite_color = <b>{colorText}</b></p>
-                <p>secret_token = <b>{secretText}</b></p>
-            </div>
-
-            <div class=""box"">
-                <h2>2. What JAVASCRIPT sees (in the browser)</h2>
-                <pre id=""jsCookies""></pre>
-                <p><small>Notice: <b>secret_token</b> is missing here, because it is <b>HttpOnly</b>!</small></p>
-            </div>
-
-            <div class=""box"">
-                <h2>3. Favourite colour (a normal cookie)</h2>
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""set-color"" />
-                    <select name=""color"">
-                        <option value=""pink"">Pink</option>
-                        <option value=""lightblue"">Light Blue</option>
-                        <option value=""lightgreen"">Light Green</option>
-                    </select>
-                    <button type=""submit"">Set / Change Cookie</button>
-                </form>
-                <br />
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""delete-color"" />
-                    <button type=""submit"">Delete Cookie</button>
-                </form>
-            </div>
-
-            <div class=""box"">
-                <h2>4. Secret token (an HttpOnly cookie)</h2>
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""set-secret"" />
-                    <button type=""submit"">Set Secret Cookie</button>
-                </form>
-                <br />
-                <form action=""/cookies"" method=""post"">
-                    <input type=""hidden"" name=""action"" value=""delete-secret"" />
-                    <button type=""submit"">Delete Secret Cookie</button>
-                </form>
-            </div>
-
-            <script>
-                // READ in the browser: document.cookie holds every cookie JavaScript is allowed to see
-                var text = document.cookie;
-                if (text === '') {{
-                    text = '(no cookies visible to JavaScript)';
-                }}
-                // textContent shows the text safely, just like HtmlEncode does in C#
-                document.getElementById('jsCookies').textContent = text;
-            </script>";
-
-        RenderPage("Cookies", content);
-    }
-
-    // NEW IN DAY 11: Sends or receives PLAIN TEXT. No HTML at all.
-    static void HandleNoteApi()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            // Read the raw body of the request: exactly the text the browser sent
-            string text;
-            using (StreamReader reader = new StreamReader(Request.InputStream, Encoding.UTF8))
-            {
-                text = reader.ReadToEnd();
-            }
-
-            noteText = text;
-
-            Console.WriteLine("Note saved (" + text.Length + " characters)");
-            Console.WriteLine("Request.Form has " + Request.Form.Count + " fields (the body is not a form!)");
-
-            Response.ContentType = "text/plain";
-            Response.Write("Saved! (" + text.Length + " characters)");
-            return;
-        }
-
-        // GET: send the current note as plain text
-        Response.ContentType = "text/plain";
-        Response.Write(noteText);
-    }
-
-    // NEW IN DAY 11: The notepad page. JavaScript talks to /api/note without reloading the page.
-    static void HandleNotepad()
-    {
-        // A normal @"..." string (no $), so the JavaScript curly braces need no doubling
-        string content = @"
-            <h1>Shared Notepad</h1>
-            <p>Everyone visiting this website shares this one note.</p>
-
-            <div class=""box"">
-                <h2>The note (from the server)</h2>
-                <pre id=""noteView"" style=""background: white; border: 1px solid #ccc; padding: 10px; min-height: 60px;""></pre>
-                <button onclick=""loadNote()"">Reload from server</button>
-            </div>
-
-            <div class=""box"">
-                <h2>Edit the note</h2>
-                <textarea id=""noteEditor"" rows=""6"" style=""width: 100%;""></textarea>
-                <br /><br />
-                <button onclick=""saveNote()"">Save to server</button>
-                <span id=""status"" style=""color: green; margin-left: 10px;""></span>
-            </div>
-
-            <script>
-                var noteView = document.getElementById('noteView');
-                var noteEditor = document.getElementById('noteEditor');
-                var statusText = document.getElementById('status');
-
-                // 1. Ask the server for the note (GET), then show it
-                function loadNote() {
-                    fetch('/api/note')
-                        .then(function (response) {
-                            return response.text();   // read the reply as plain text
-                        })
-                        .then(function (text) {
-                            noteView.textContent = text;  // textContent = safe, shown exactly as-is
-                            noteEditor.value = text;
-                        });
-                }
-
-                // 2. Send the textarea's text to the server (POST), then reload it
-                function saveNote() {
-                    fetch('/api/note', {
-                        method: 'POST',
-                        body: noteEditor.value          // the raw text IS the request body
-                    })
-                        .then(function (response) {
-                            return response.text();
-                        })
-                        .then(function (reply) {
-                            statusText.textContent = reply;  // e.g. ""Saved! (42 characters)""
-                            loadNote();
-                        });
-                }
-
-                // Load the note once when the page opens
-                loadNote();
-            </script>";
-
-        RenderPage("Notepad", content);
-    }
-
-    static void HandleGuestbook()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string author = Request.Form["author"];
-            string comment = Request.Form["comment"];
-
-            if (!string.IsNullOrWhiteSpace(author) && !string.IsNullOrWhiteSpace(comment))
-            {
-                GuestbookEntry entry = new GuestbookEntry
-                {
-                    Name = author.Replace("|", "/").Replace("\r", " ").Replace("\n", " "),
-                    Message = comment.Replace("\r", " ").Replace("\n", " "),
-                    Time = DateTime.Now
-                };
-
-                guestbookEntries.Add(entry);
-                SaveEntry(entry);
-
-               // Remember the visitor's name for 30 days
-                HttpCookie nameCookie = new HttpCookie("guest_name", HttpUtility.UrlEncode(entry.Name));
-                nameCookie.Expires = DateTime.Now.AddDays(30);
-                Response.Cookies.Add(nameCookie);
-            }
-
-            Response.Redirect("/guestbook");
-            return;
-        }
-
-       // If we remember the visitor, greet them and fill in their name
-        string rememberedName = GetCookieValue("guest_name");
-        string welcomeText = "";
-        string nameValue = "";
-        if (!string.IsNullOrEmpty(rememberedName))
-        {
-            welcomeText = $"<p><b>Welcome back, {HttpUtility.HtmlEncode(rememberedName)}!</b></p>";
-            nameValue = HttpUtility.HtmlEncode(rememberedName); // Also encode inside value=""...""
-        }
-
-        StringBuilder listHtml = new StringBuilder();
-        listHtml.Append("<ul>");
-        foreach (GuestbookEntry entry in guestbookEntries)
-        {
-            string safeName = HttpUtility.HtmlEncode(entry.Name);
-            string safeMessage = HttpUtility.HtmlEncode(entry.Message);
-            string time = entry.Time.ToString("yyyy-MM-dd HH:mm");
-
-            listHtml.Append($@"
-                <li style=""margin-bottom: 8px;"">
-                    <b>{safeName}</b>
-                    <small style=""color: gray;"">({time})</small><br />
-                    {safeMessage}
-                </li>");
-        }
-        listHtml.Append("</ul>");
-
-        string content = $@"
-            <h1>Community Guestbook</h1>
-            {welcomeText}
-            <p>Leave a message for everyone visiting this site!</p>
-
-            <form action=""/guestbook"" method=""post"" class=""box"" style=""max-width: 450px;"">
-                <div>
-                    <label>Your Name:</label><br />
-                    <input type=""text"" name=""author"" value=""{nameValue}"" required style=""width: 100%;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Your Comment:</label><br />
-                    <textarea name=""comment"" rows=""3"" required style=""width: 100%;""></textarea>
-                </div>
-                <br />
-                <button type=""submit"">Sign Guestbook</button>
-            </form>
-
-            <hr />
-            <h2>Recent Entries ({count})</h2>
-            {listHtml.ToString()}";
-
-        RenderPage("Guestbook", content);
-    }
-
-    static void HandleContact()
-    {
-        if (Request.HttpMethod == "POST")
-        {
-            string senderName = Request.Form["sender"];
-            string email = Request.Form["email"];
-            string message = Request.Form["message"];
-
-            Console.WriteLine($"[New Message] From: {senderName} ({email}) - {message}");
-
-            string safeName = HttpUtility.HtmlEncode(senderName);
-            string safeEmail = HttpUtility.HtmlEncode(email);
-            string safeMessage = HttpUtility.HtmlEncode(message);
-
-            string thankYouContent = $@"
-                <h1>Thank You, {safeName}!</h1>
-                <p>We received your message and will reply to <b>{safeEmail}</b> soon.</p>
-                <div style=""background: #f0f0f0; padding: 10px; border-radius: 4px;"">
-                    <i>""{safeMessage}""</i>
-                </div>
-                <p><a href=""/contact"">Send another message</a></p>";
-
-            RenderPage("Message Received", thankYouContent);
-            return;
-        }
-
-        string formContent = @"
-            <h1>Contact Us</h1>
-            <p>Send us a message below:</p>
-            <form action=""/contact"" method=""post"">
-                <div>
-                    <label>Your Name:</label><br />
-                    <input type=""text"" name=""sender"" required style=""width: 300px;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Email Address:</label><br />
-                    <input type=""email"" name=""email"" required style=""width: 300px;"" />
-                </div>
-                <br />
-                <div>
-                    <label>Message:</label><br />
-                    <textarea name=""message"" rows=""5"" cols=""40"" required></textarea>
-                </div>
-                <br />
-                <button type=""submit"">Send Message</button>
-            </form>";
-
-        RenderPage("Contact", formContent);
-    }
-
-    static void HandleGreet()
-    {
-        string name = Request.QueryString["name"];
-        string greetingMessage;
-
-        if (string.IsNullOrEmpty(name))
-        {
-            greetingMessage = "<p>Please enter your name below, or try clicking a quick link!</p>";
-        }
-        else
-        {
-            string safeName = HttpUtility.HtmlEncode(name);
-            greetingMessage = $"<h2>Hello, {safeName}! Welcome to C# Web Development!</h2>";
-        }
-
-        string content = $@"
-            <h1>Interactive Greeting</h1>
-            {greetingMessage}
-
-            <form action=""/greet"" method=""get"">
-                <label>Your Name:</label>
-                <input type=""text"" name=""name"" placeholder=""Type your name..."" />
-                <button type=""submit"">Say Hello</button>
-            </form>";
-
-        RenderPage("Greet", content);
-    }
-
-    static void HandleHome()
-    {
-        string content = @"
-            <h1>Welcome Home</h1>
-            <p>Try the <a href=""/cookies"">Cookie Playground</a>, then sign the <a href=""/guestbook"">Guestbook</a> twice. The second time, it remembers you!</p>";
-
-        RenderPage("Home", content);
-    }
-
-    static void HandleAbout()
-    {
-        string content = @"
-            <h1>About Us</h1>
-            <p>We build fast, zero-dependency web apps in C#.</p>";
-
-        RenderPage("About Us", content);
-    }
-
-    static void HandleNotFound()
-    {
-        Response.StatusCode = 404;
-        string content = @"
-            <h1>404 Not Found</h1>
-            <p>The page you are looking for does not exist.</p>";
-
-        RenderPage("404 Not Found", content);
     }
 }
 ```
 
 ---
 
-## Test It in Your Browser
+## 3. Building the `/api/note` Endpoint (`HandleNoteApi`)
 
-### 1. Look at the API Route Directly
+Let's build `HandleNoteApi()` first! This method has two jobs depending on `Request.HttpMethod`:
 
-Visit `http://localhost:8080/api/note`.
+1. **When `Request.HttpMethod == "GET"`** (JavaScript asks for the current note):
+   We set `Response.ContentType = "text/plain";` and send `noteText` using `Response.Write(noteText);`.
+2. **When `Request.HttpMethod == "POST"`** (JavaScript sends updated note text to save):
+   We read the raw text sent by the browser and store it in `noteText`!
 
-You see **only** the text of the note — no menu, no styles, no HTML. This is what JavaScript receives.
+### How Does the Server Read Raw Plain Text (`Request.BodyText`)?
+In Day 4, when we submitted an HTML `<form>`, the browser formatted the data with field names (`sender=Alice&message=Hello`), so we read it using `Request.Form["sender"]`.
 
-### 2. Use the Notepad
+Today, JavaScript's `fetch()` is going to send **pure, raw text** in the request body—no form field names, no `=`, and no `&`:
 
-1. Visit `http://localhost:8080/notepad`.
-2. The note appears in the grey `<pre>` box. Notice that the **line break** is kept: "Edit me and click Save." is on its own line.
-3. Type a few lines into the editor, for example a shopping list:
+```text
+Buy milk
+Buy bread
+Call grandma
+```
+
+Because it is not a form, `Request.Form` is empty (`0` fields). Instead, how do we read the raw text body in **cshttp**?
+
+You can read it in **one single line** using **`Request.BodyText`**!
+
+```csharp
+string text = Request.BodyText;
+```
+
+> **Good to Know — `Request.BodyText` vs. `Request.InputStream`:**
+> Behind the scenes, `Request.BodyText` reads the raw bytes from `Request.InputStream` and decodes them as UTF-8 text automatically. If you ever see older C# code using `new StreamReader(Request.InputStream, Encoding.UTF8).ReadToEnd()`, `Request.BodyText` is `cshttp`'s built-in one-line shortcut for that exact same operation!
+
+Here is our complete `HandleNoteApi()` method:
+
+```csharp
+        // NEW IN DAY 11: Sends or receives PLAIN TEXT. No HTML at all!
+        static void HandleNoteApi()
+        {
+            // 1. POST: Read the raw text body sent by JavaScript and save it
+            if (Request.HttpMethod == "POST")
+            {
+                string text = Request.BodyText;
+                noteText = text;
+
+                Console.WriteLine("Note saved (" + text.Length + " characters)");
+
+                Response.ContentType = "text/plain";
+                Response.Write("Saved! (" + text.Length + " characters)");
+                return;
+            }
+
+            // 2. GET: Send the current note as plain text
+            Response.ContentType = "text/plain";
+            Response.Write(noteText);
+        }
+```
+
+---
+
+## 4. Building `HandleNotepad()` — Part 1: The HTML Elements
+
+Now let's build the `/notepad` (and `/home`) page! First, let's look at the HTML elements we need on the page (before we add any JavaScript):
+
+1. **`<pre id='noteView'></pre>`**: A box to display the current note from the server (`<pre>` preserves spaces and line breaks).
+2. **`<button onclick='loadNote()'>Reload from server</button>`**: A button that calls a JavaScript function named `loadNote()` when clicked.
+3. **`<textarea id='noteEditor'></textarea>`**: A multi-line text box where the visitor can edit the note.
+4. **`<button onclick='saveNote()'>Save to server</button>`**: A button that calls a JavaScript function named `saveNote()` when clicked.
+5. **`<span id='status'></span>`**: A green label next to the Save button where JavaScript can show `"Saved! (42 characters)"`.
+
+```html
+<h1>Shared Notepad</h1>
+<p>Everyone visiting this website shares this one note.</p>
+
+<div style='background: #f9f9f9; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px;'>
+    <h2>1. The note (from the server)</h2>
+    <pre id='noteView' style='background: white; border: 1px solid #ccc; padding: 10px; min-height: 60px;'></pre>
+    <button onclick='loadNote()'>Reload from server</button>
+</div>
+
+<div style='background: #f9f9f9; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px;'>
+    <h2>2. Edit the note</h2>
+    <textarea id='noteEditor' rows='6' style='width: 100%;'></textarea>
+    <br /><br />
+    <button onclick='saveNote()'>Save to server</button>
+    <span id='status' style='color: green; margin-left: 10px;'></span>
+</div>
+```
+
+Notice that there is **no `<form>` tag** anywhere! Instead, our buttons use `onclick='loadNote()'` and `onclick='saveNote()'` to trigger JavaScript functions directly.
+
+---
+
+## 5. Building `HandleNotepad()` — Part 2: Loading Text with `fetch()` (`GET`)
+
+Now let's write the `<script>` tag that powers `loadNote()`!
+
+First, we grab references to our three HTML elements by their `id`:
+
+```javascript
+var noteView = document.getElementById('noteView');
+var noteEditor = document.getElementById('noteEditor');
+var statusText = document.getElementById('status');
+```
+
+Next, how does `loadNote()` ask our C# server for `/api/note` in the background?
+
+```javascript
+function loadNote() {
+    fetch('/api/note')
+        .then(function (response) {
+            return response.text(); // Step 1: Read the server's reply as plain text
+        })
+        .then(function (text) {
+            // Step 2: Put the text into our <pre> box and <textarea> editor!
+            noteView.textContent = text;
+            noteEditor.value = text;
+        });
+}
+```
+
+### Let's Trace Those 3 Steps in `loadNote()`:
+1. **`fetch('/api/note')`**: Sends a background `GET` request to `http://localhost:8080/api/note`.
+2. **`.then(function (response) { return response.text(); })`**: When the server replies, `response.text()` extracts the plain text from the reply.
+3. **`.then(function (text) { ... })`**:
+   - `noteView.textContent = text;` puts the text inside the `<pre id='noteView'>` box. *(Using `.textContent` in JavaScript is 100% safe against HTML injection—just like `WebApp.HtmlEncode` in C#!)*
+   - `noteEditor.value = text;` fills the `<textarea id='noteEditor'>` box with the same text so you can start editing it right away!
+
+---
+
+## 6. Building `HandleNotepad()` — Part 3: Saving Text with `fetch()` (`POST`)
+
+Finally, what happens when the visitor edits the `<textarea>` and clicks **Save to server** (`saveNote()`)?
+
+To make `fetch()` send a **`POST`** request instead of a `GET` request, we pass a second parameter `{ method: 'POST', body: noteEditor.value }`:
+
+```javascript
+function saveNote() {
+    fetch('/api/note', {
+        method: 'POST',
+        body: noteEditor.value // Send the textarea's text as the raw request body!
+    })
+        .then(function (response) {
+            return response.text();
+        })
+        .then(function (reply) {
+            statusText.textContent = reply; // Show "Saved! (42 characters)"
+            loadNote();                     // Refresh the <pre> box with the saved note
+        });
+}
+```
+
+Here is a visual diagram of how JavaScript in the browser and C# on the server talk to each other without ever reloading the page:
+
+```text
+ Browser (JavaScript)                          C# Server (HandleNoteApi)
+ ────────────────────                          ─────────────────────────
+ 1. loadNote():
+    fetch('/api/note')            ── GET ───▶  Response.Write(noteText)
+    noteView.textContent = text   ◀── text ──
+
+ 2. saveNote():
+    fetch('/api/note', {
+        method: 'POST',
+        body: noteEditor.value    ── POST ──▶  noteText = Request.BodyText
+    })                                         Response.Write("Saved! ...")
+    statusText.textContent = ...  ◀── reply ─
+```
+
+---
+
+## 7. Complete Code for Day 11
+
+Here is the complete, self-contained `Program.cs` for Day 11:
+
+```csharp
+using System;
+using cshttp;
+
+namespace ConsoleApp1
+{
+    internal class Program
+    {
+        // NEW IN DAY 11: The shared notepad text stored in server memory
+        static string noteText = "Hello! This is the shared notepad.\nEdit me and click Save.";
+
+        static void Main(string[] args)
+        {
+            WebApp.Run(8080, OnRequest);
+        }
+
+        static void OnRequest()
+        {
+            string path = Request.Path.ToLower();
+
+            switch (path)
+            {
+                case "/":
+                case "/home":
+                case "/notepad":
+                    HandleNotepad();
+                    break;
+                case "/api/note":
+                    HandleNoteApi();
+                    break;
+                default:
+                    HandleNotFound();
+                    break;
+            }
+        }
+
+        static void RenderPage(string title, string bodyContent)
+        {
+            string html = $@"<!DOCTYPE html>
+<html>
+    <head>
+        <title>{title}</title>
+    </head>
+    <body>
+        <nav>
+            <a href='/'>Home (Notepad)</a> | 
+            <a href='/api/note' target='_blank'>View Raw /api/note</a>
+        </nav>
+        <hr />
+
+        {bodyContent}
+
+        <hr />
+        <footer>
+            <small>Server Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}</small>
+        </footer>
+    </body>
+</html>";
+
+            Response.Write(html);
+        }
+
+        // NEW IN DAY 11: Sends or receives PLAIN TEXT. No HTML at all!
+        static void HandleNoteApi()
+        {
+            if (Request.HttpMethod == "POST")
+            {
+                // Read the raw text body sent by JavaScript's fetch()
+                string text = Request.BodyText;
+                noteText = text;
+
+                Console.WriteLine("Note saved (" + text.Length + " characters)");
+
+                Response.ContentType = "text/plain";
+                Response.Write("Saved! (" + text.Length + " characters)");
+                return;
+            }
+
+            // GET: send the current note as plain text
+            Response.ContentType = "text/plain";
+            Response.Write(noteText);
+        }
+
+        // NEW IN DAY 11: The Notepad page. JavaScript talks to /api/note without reloading the page!
+        static void HandleNotepad()
+        {
+            // Notice we use a normal @"..." string (without $), so JavaScript's { } braces don't need doubling!
+            string content = @"
+                <h1>Shared Notepad</h1>
+                <p>Everyone visiting this website shares this one note.</p>
+
+                <div style='background: #f9f9f9; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px;'>
+                    <h2>1. The note (from the server)</h2>
+                    <pre id='noteView' style='background: white; border: 1px solid #ccc; padding: 10px; min-height: 60px;'></pre>
+                    <button onclick='loadNote()'>Reload from server</button>
+                </div>
+
+                <div style='background: #f9f9f9; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px;'>
+                    <h2>2. Edit the note</h2>
+                    <textarea id='noteEditor' rows='6' style='width: 100%;'></textarea>
+                    <br /><br />
+                    <button onclick='saveNote()'>Save to server</button>
+                    <span id='status' style='color: green; margin-left: 10px;'></span>
+                </div>
+
+                <script>
+                    var noteView = document.getElementById('noteView');
+                    var noteEditor = document.getElementById('noteEditor');
+                    var statusText = document.getElementById('status');
+
+                    // 1. Ask the server for the note (GET), then show it
+                    function loadNote() {
+                        fetch('/api/note')
+                            .then(function (response) {
+                                return response.text();   // read the reply as plain text
+                            })
+                            .then(function (text) {
+                                noteView.textContent = text;  // textContent = safe, shown exactly as-is
+                                noteEditor.value = text;
+                            });
+                    }
+
+                    // 2. Send the textarea's text to the server (POST), then reload it
+                    function saveNote() {
+                        fetch('/api/note', {
+                            method: 'POST',
+                            body: noteEditor.value          // the raw text IS the request body
+                        })
+                            .then(function (response) {
+                                return response.text();
+                            })
+                            .then(function (reply) {
+                                statusText.textContent = reply;  // e.g. 'Saved! (42 characters)'
+                                loadNote();
+                            });
+                    }
+
+                    // Load the note automatically as soon as the page opens
+                    loadNote();
+                </script>";
+
+            RenderPage("Shared Notepad", content);
+        }
+
+        static void HandleNotFound()
+        {
+            Response.StatusCode = 404;
+            string content = @"
+                <h1>404 Not Found</h1>
+                <p>The page that you are looking for does not exist.</p>";
+
+            RenderPage("404 Not Found", content);
+        }
+    }
+}
+```
+
+---
+
+## 8. Test It in Your Browser
+
+1. Run the application (`dotnet run` or press **Start** in Visual Studio) and visit `http://localhost:8080/`.
+2. First, click **View Raw /api/note** in the navigation bar (or visit `http://localhost:8080/api/note`). Notice that you see **only** the raw text of the note—no HTML, no navigation bar, and no footer! That is what `fetch('/api/note')` reads behind the scenes.
+3. Go back to `http://localhost:8080/`. Look at the **Server Time** in the footer at the bottom of the page, and remember the seconds shown on the clock.
+4. Now type a shopping list into the **2. Edit the note** box:
    ```text
    Buy milk
    Buy bread
    Call grandma
    ```
-4. Click **Save to server**. The label says **"Saved! (31 characters)"**, and the box updates — **without the page reloading**! (Watch the browser's reload button: it doesn't move.)
-5. Look at the **server console**:
-   ```text
-   Note saved (31 characters)
-   Request.Form has 0 fields (the body is not a form!)
-   ```
-   That proves the text arrived as a raw body, not as a form.
-
-### 3. Shared by Everyone
-
-Open the notepad in a **second browser window**. Save a new note in window 1. Then click **Reload from server** in window 2. The new note appears there too!
-
-### 4. Try to Break It
-
-Type `<b>bold?</b>` into the editor and save. It is **not** bold — you see the tags as text. That is because we used `textContent`, which is JavaScript's version of `HtmlEncode`. (If we had used `innerHTML`, the browser would run it as HTML. Remember Day 6!)
-
-### 5. Watch It Happen (Optional)
-
-Press `F12` and open the **Network** tab, then click **Save to server**. You will see a request to `note` with method **POST**. Click it to see:
-
-- **Payload / Request**: exactly the text you typed.
-- **Response**: `Saved! (... characters)`.
+5. Click **Save to server**.
+6. Look closely at what happened:
+   - The green label says **`Saved! (31 characters)`**.
+   - Box 1 (**The note from the server**) immediately updated to show your shopping list!
+   - Now look at the **Server Time** clock in the footer at the bottom: **the time did NOT change!** That proves the entire page never reloaded—JavaScript updated the note in the background using `fetch()`!
+7. Open a **second browser window** at `http://localhost:8080/`—your shopping list is right there too, shared across everyone visiting the server!
 
 ---
 
-## How Does It Work?
+## 9. Quick Reference Summary
 
-```text
- Browser (JavaScript)                         C# Server
- ────────────────────                         ─────────
- fetch('/api/note')            ── GET ──▶     HandleNoteApi(): Response.Write(noteText)
- response.text()               ◀── text ──
- noteView.textContent = text
-
- fetch('/api/note', {
-     method: 'POST',
-     body: noteEditor.value    ── POST ──▶    HandleNoteApi(): read Request.InputStream
- })                                                            noteText = text
- response.text()               ◀── "Saved!" ──
-```
-
-The page loaded **once**. After that, JavaScript and the server just pass **small pieces of text** back and forth.
-
----
-
-## Summary
-
-| I want to... | Code |
+| Goal | Code |
 | :--- | :--- |
-| (Server) send plain text | `Response.ContentType = "text/plain";` then `Response.Write(text);` |
-| (Server) read plain text the browser sent | `new StreamReader(Request.InputStream, Encoding.UTF8).ReadToEnd()` |
-| (Browser) get text from the server | `fetch(url).then(function (r) { return r.text(); })` |
-| (Browser) send text to the server | `fetch(url, { method: 'POST', body: text })` |
-| (Browser) show text safely, with line breaks | a `<pre>` element + `element.textContent = text` |
+| **C# Server: Send plain text** | `Response.ContentType = "text/plain";`<br/>`Response.Write(noteText);` |
+| **C# Server: Read raw plain text body** | `string text = Request.BodyText;` |
+| **JavaScript: Request plain text (`GET`)** | `fetch('/api/note').then(function(r) { return r.text(); })` |
+| **JavaScript: Send plain text (`POST`)** | `fetch('/api/note', { method: 'POST', body: text })` |
+| **JavaScript: Safely display text in HTML** | `element.textContent = text;` *(prevents HTML/XSS injection!)* |
 
-In **Day 12**, we will send something more useful than one block of text: a **list of guestbook entries**, each with a name, a message, and a time. For that, we need **JSON**.
+In **Day 12**, we will learn how to send **structured objects and lists** (like a list of comments where each item has a separate `name`, `message`, and `time`) between C# and JavaScript using **JSON**!
