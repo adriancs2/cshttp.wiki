@@ -2,6 +2,8 @@
 
 # cshttp Wiki
 
+**New here? Start with [What is cshttp?](what-is-cshttp)**, a one-page overview of the whole project.
+
 ## Section 1: Technical Specifications
 
 - [cshttp — Structure Overview](0-cshttp-structure-overview)
