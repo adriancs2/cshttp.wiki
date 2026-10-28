@@ -118,8 +118,6 @@ In the project's stress test (Intel i7-4770S, 4 cores, with 1,500 idle keep-aliv
 2. **DLL reference**: add `cshttp.dll` to your project.
 3. **Source inclusion**: copy the `Core/`, `Web/` and `Server/` folders into your solution.
 
-A real example is in the repository: **Hearth File Manager** (`tests/test-hearth-file-manager/`), a multi-user web file manager that runs entirely on cshttp.
-
 ## License
 
 Public domain ([The Unlicense](https://unlicense.org/)). Free for any commercial or non-commercial use.
