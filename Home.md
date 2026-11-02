@@ -4,6 +4,8 @@
 
 **New here? Start with [What is cshttp?](what-is-cshttp)**, a one-page overview of the whole project.
 
+- [What is cshttp](https://github.com/adriancs2/cshttp/wiki/what-is-cshttp)
+
 ## Section 1: Technical Specifications
 
 - [cshttp — Structure Overview](0-cshttp-structure-overview)
