@@ -49,7 +49,10 @@ static class Program
         if (path.StartsWith("/css/") || path.StartsWith("/js/") || path.StartsWith("/assets/") || path == "/favicon.ico")
         {
             string filePath = WebApp.MapPath(path);
-            Response.SetHeader("Cache-Control", "no-cache");
+            bool hasVersion = !string.IsNullOrEmpty(Request.QueryString["v"]);
+            Response.SetHeader("Cache-Control", hasVersion
+                ? "public, max-age=31536000, immutable"
+                : "public, no-cache");
             if (!Response.TransmitFile(filePath))
             {
                 NotFoundPage.HandleRequest();
@@ -442,7 +445,8 @@ Apply one consistent policy centrally through `ApiHelper` and the static file br
 | Response | `Cache-Control` | Paired with |
 | :--- | :--- | :--- |
 | Public-facing HTML pages | `no-cache` | `ETag` (hash of rendered HTML) -> `If-None-Match` answered with `304 Not Modified` |
-| Static files (`.css`, `.js`, images, fonts) | `no-cache` | Versioned URLs via `StaticAsset` (`?v=timestamp`) |
+| Versioned static files (`.css`, `.js` with `?v=...`) | `public, max-age=31536000, immutable` | Versioned URLs via `StaticAsset` (`?v=timestamp`) |
+| Unversioned static files (e.g., `/favicon.ico`, direct images) | `public, no-cache` | Revalidates on change while allowing public caching |
 | Admin pages, APIs, dynamic forms, 404s, redirects | `no-store` | (none) |
 
 ```csharp
@@ -492,7 +496,7 @@ OnRequest() (Program.cs)
   │
   ├──► Block private folders (/app_data, /bin, /obj -> 404)
   │
-  ├──► Static files (/css/, /js/, /assets/ -> Response.TransmitFile + Cache-Control: no-cache)
+  ├──► Static files (/css/, /js/, /assets/ -> Response.TransmitFile + Cache-Control: public, immutable if ?v= else public, no-cache)
   │
   ├──► AppSession.TryRestoreFromCookie() (ssid -> RAM; lsid -> DB rehydrate)
   │
