@@ -8,7 +8,7 @@
 
 ## Section 1: Technical Specifications
 
-- [cshttp — Structure Overview](0-cshttp-structure-overview)
+- [C# Web Architecture Reference For cshttp](CSharp-Web-Architecture-Reference-for-cshttp)
 - [Tier 1 Complete Reference: cshttp.core — The RFC 9112 Wire Engine](1-cshttp-Wire-Engine)
 - [Tier 2 Deep Dive: cshttp.web — Content Toolkit & System.Web Drop-In](2-cshttp-web-Toolkit)
 - [Tier 3 Deep Dive: cshttp.server 1.0 — High-Concurrency Standalone Web Server](3-cshttp-server-Engine)

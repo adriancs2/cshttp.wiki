@@ -8,6 +8,7 @@
 - [Tier 2: cshttp.web](2-cshttp-web-Toolkit)
 - [Tier 3: cshttp.server](3-cshttp-server-Engine)
 - [Benchmark Report](4-Benchmark-Report)
+- [C# Web Architecture Reference](CSharp-Web-Architecture-Reference-for-cshttp)
 
 **14 Days Tutorial**
 - [Day 1: First Website](Day-01)
