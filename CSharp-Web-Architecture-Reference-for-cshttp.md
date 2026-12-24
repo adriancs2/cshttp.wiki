@@ -445,7 +445,7 @@ Apply one consistent policy centrally through `ApiHelper` and the static file br
 | Response | `Cache-Control` | Paired with |
 | :--- | :--- | :--- |
 | Public-facing HTML pages | `no-cache` | `ETag` (hash of rendered HTML) -> `If-None-Match` answered with `304 Not Modified` |
-| Versioned static files (`.css`, `.js` with `?v=...`) | `public, max-age=31536000, immutable` | Versioned URLs via `StaticAsset` (`?v=timestamp`) |
+| Versioned static files (`.css`, `.js` with `?v=...`) and images | `public, max-age=31536000, immutable` | Versioned URLs via `StaticAsset` (`?v=timestamp`) |
 | Unversioned static files (e.g., `/favicon.ico`, direct images) | `public, no-cache` | Revalidates on change while allowing public caching |
 | Admin pages, APIs, dynamic forms, 404s, redirects | `no-store` | (none) |
 
