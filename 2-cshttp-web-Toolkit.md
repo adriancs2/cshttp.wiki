@@ -98,7 +98,11 @@ bool isLocal    = Request.IsLocal;
 | `bool TransmitFile(string path)` | **Smart file sender** for a file *your code* chose. Sets `Content-Type` from the extension, emits `ETag` / `Last-Modified` / `Accept-Ranges`, answers `304`, and supports resumable downloads (`Range` / `If-Range` → `206` / `416`). Only `GET` / `HEAD` are allowed (others get `405`). Returns `false` (sending nothing) if the file is missing, hidden/system, or has an unknown extension. Cache-Control is `public, max-age=3600`, or `public, max-age=31536000, immutable` when the URL has `?v=`. |
 | `void TransmitFile(string path, long offset, long length)` | **Raw sender**: queues exactly that byte range (`length = -1` means to end of file); no headers, no conditional or range logic. Throws `FileNotFoundException` if missing. |
 
-If the handler has already set `ContentType` explicitly (or already written body data), `TransmitFile(path)` skips the smart logic and sends the whole file raw — use this for dynamic downloads such as generated reports, where public caching and the `405` check are not wanted.
+If the handler has already set `ContentType` explicitly, `TransmitFile(path)` accepts any file type, keeps `Cache-Control` at `private` (or whatever the handler set) and skips the `405` check — use this for dynamic downloads such as generated reports. Validators and ranges still work for `GET` / `HEAD`.
+
+The whole file is sent raw, without validators or ranges, when body data was already written, the status is not `200`, or the handler set its own `ETag`, `Last-Modified`, `Accept-Ranges`, `Content-Range`, or `Content-Length` header.
+
+`TransmitFile` does no containment check. For a path that comes from the URL, use `StaticFiles.TryServe` or `StaticFiles.SafeCombine`.
 
 Files are streamed from disk in 64 KB chunks at send time; the whole file is never loaded into memory. `WriteFile` is **not** provided — use `TransmitFile`.
 

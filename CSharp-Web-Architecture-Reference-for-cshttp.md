@@ -27,6 +27,8 @@ using MyApp.RH;
 
 static class Program
 {
+    static readonly string[] StaticFolders = { "css", "js", "assets" };
+
     static void Main(string[] args)
     {
         WebApp.Options.MaxRequestBodySize = 10 * 1024 * 1024; // 10 MB upload cap
@@ -45,10 +47,13 @@ static class Program
             return;
         }
 
-        // 2. Static file handler
-        if (path.StartsWith("/css/") || path.StartsWith("/js/") || path.StartsWith("/assets/") || path == "/favicon.ico")
+        // 2. Static file handler (SafeCombine returns null if the path leaves its own folder)
+        string folder = Array.Find(StaticFolders, f => path.StartsWith("/" + f + "/"));
+        if (folder != null || path == "/favicon.ico")
         {
-            string filePath = WebApp.MapPath(path);
+            string filePath = folder != null
+                ? StaticFiles.SafeCombine(WebApp.MapPath("~/" + folder), path.Substring(folder.Length + 2))
+                : WebApp.MapPath("~/favicon.ico");
             bool hasVersion = !string.IsNullOrEmpty(Request.QueryString["v"]);
             Response.SetHeader("Cache-Control", hasVersion
                 ? "public, max-age=31536000, immutable"
@@ -80,6 +85,8 @@ static class Program
     }
 }
 ```
+
+> **Checking the start of the URL is not enough.** `Request.Path` is already percent-decoded, so a request for `/js/..%2fapp_data/config.json` arrives as `/js/../app_data/config.json`: it passes the private-folder check and still starts with `/js/`. Always resolve static files against their own folder with `StaticFiles.SafeCombine()` (or serve them with `StaticFiles.TryServe()`), never against the application root. `TransmitFile()` sends whatever physical path it is given and does no containment check of its own.
 
 ---
 
@@ -496,7 +503,7 @@ OnRequest() (Program.cs)
   │
   ├──► Block private folders (/app_data, /bin, /obj -> 404)
   │
-  ├──► Static files (/css/, /js/, /assets/ -> Response.TransmitFile + Cache-Control: public, immutable if ?v= else public, no-cache)
+  ├──► Static files (/css/, /js/, /assets/ -> StaticFiles.SafeCombine -> Response.TransmitFile + Cache-Control: public, immutable if ?v= else public, no-cache)
   │
   ├──► AppSession.TryRestoreFromCookie() (ssid -> RAM; lsid -> DB rehydrate)
   │

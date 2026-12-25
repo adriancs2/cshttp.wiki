@@ -292,7 +292,7 @@ Instead of writing a separate `case` in our `switch` statement for every single 
 ```csharp
             if (path.StartsWith("/assets/"))
             {
-                string filePath = WebApp.MapPath(path);
+                string filePath = StaticFiles.SafeCombine(WebApp.MapPath("~/assets"), path.Substring("/assets/".Length));
                 if (!Response.TransmitFile(filePath))
                 {
                     Response.StatusCode = 404;
@@ -305,11 +305,12 @@ Let's trace how these 8 lines work step by step:
 
 1. **`if (path.StartsWith("/assets/"))`**:
    Checks whether the requested URL begins with `"/assets/"` (for example, `"/assets/style.css"` or `"/assets/logo.svg"`).
-   - Because we only allow paths starting with `"/assets/"`, a visitor can **only** request files inside the `assets` folder—they can never download files outside of `assets`!
-2. **`string filePath = WebApp.MapPath(path);`**:
-   In Day 8, we used `WebApp.MapPath("~/guestbook.txt")` to turn a web path into a full hard-drive path inside our `bin\Debug\` folder.
-   - `WebApp.MapPath(path)` also works directly with URL paths starting with `"/"`!
-   - For example, if `path` is `"/assets/style.css"`, `WebApp.MapPath(path)` returns `"C:\...\bin\Debug\assets\style.css"`.
+2. **`string filePath = StaticFiles.SafeCombine(...);`**:
+   This line turns the web path into a full hard-drive path, and makes sure it stays inside the `assets` folder.
+   - `WebApp.MapPath("~/assets")` gives the full path of our `assets` folder, just like `WebApp.MapPath("~/guestbook.txt")` did for a file in Day 8.
+   - `path.Substring("/assets/".Length)` is the rest of the URL. For `"/assets/style.css"`, that is `"style.css"`.
+   - **`StaticFiles.SafeCombine(folder, rest)`** joins the two: `"C:\...\bin\Debug\assets\style.css"`.
+   - **Why "safe"?** In a path, `..` means "go up one folder". A visitor could ask for `/assets/../guestbook.txt`, which starts with `/assets/` but points at our private file! `SafeCombine` notices this and returns `null`, `TransmitFile(null)` returns `false`, and the visitor gets a `404`.
 3. **`if (!Response.TransmitFile(filePath))`**:
    **`Response.TransmitFile(filePath)`** is a built-in **cshttp** method that sends a file from disk directly to the browser. It does all the heavy lifting automatically:
    - If the file exists, `Response.TransmitFile(filePath)` automatically detects the file extension (`.css`, `.svg`, `.js`, `.png`, `.jpg`, etc.), sets the proper content type header for the browser, streams the file, and returns **`true`**.
@@ -401,7 +402,7 @@ namespace ConsoleApp1
             // NEW IN DAY 9: Serve any static file inside the /assets/ folder
             if (path.StartsWith("/assets/"))
             {
-                string filePath = WebApp.MapPath(path);
+                string filePath = StaticFiles.SafeCombine(WebApp.MapPath("~/assets"), path.Substring("/assets/".Length));
                 if (!Response.TransmitFile(filePath))
                 {
                     Response.StatusCode = 404;

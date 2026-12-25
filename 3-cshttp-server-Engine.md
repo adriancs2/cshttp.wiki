@@ -76,6 +76,7 @@ var options = new ServerOptions
     MinDataRateGracePeriod = TimeSpan.FromSeconds(5),   // Grace period before min body rate is enforced
     SendTimeout = TimeSpan.FromSeconds(60),             // Socket send timeout
     TlsHandshakeTimeout = TimeSpan.FromSeconds(10),     // Max time for SslStream.AuthenticateAsServer
+    TlsReloadInterval = TimeSpan.FromMinutes(10),       // How often PFX files are checked for a renewed certificate (Zero = never)
     ShutdownTimeout = TimeSpan.FromSeconds(30),         // Graceful drain window on Stop() / Ctrl+C
 
     // --- Reverse Proxy & Security ---
@@ -83,7 +84,7 @@ var options = new ServerOptions
     DetailedErrors = false,                       // Set true only in development to include stack traces in 500 pages
     SslProtocols = SslProtocols.None,             // Lets the OS negotiate TLS 1.2 / TLS 1.3
 
-    // --- Diagnostics & Error Logging ---
+    // --- Diagnostics & Error Logging (when both are null, unhandled errors go to Console.Error) ---
     Log = msg => Console.WriteLine("[cshttp] " + msg),
     OnUnhandledException = (ctx, ex) => Console.Error.WriteLine("[500] " + ctx.Request.RawUrl + ": " + ex)
 };
@@ -95,10 +96,13 @@ options.TrustedProxies.Add(IPAddress.IPv6Loopback);
 // Bind HTTP on loopback (behind Nginx) or IPAddress.Any (public/LAN):
 options.ListenHttp(IPAddress.Loopback, 8080);
 
-// Optional: Bind HTTPS directly with an X509Certificate2:
-// var cert = new X509Certificate2("server.pfx", "password");
+// Optional: Bind HTTPS directly. A PFX file is reloaded when it changes (renewed certificates need no restart):
+// options.ListenHttps(IPAddress.Any, 8443, "server.pfx", "password");
+// Or with an X509Certificate2 you loaded yourself:
 // options.ListenHttps(IPAddress.Any, 8443, cert);
 ```
+
+With `WebApp.Run`, call `WebApp.UseHttps("server.pfx", "password", 443)` before it.
 
 ---
 
