@@ -95,7 +95,7 @@ bool isLocal    = Request.IsLocal;
 
 | Overload | Behavior |
 | :--- | :--- |
-| `bool TransmitFile(string path)` | **Smart file sender** for a file *your code* chose. Sets `Content-Type` from the extension, emits `ETag` / `Last-Modified` / `Accept-Ranges`, answers `304`, and supports resumable downloads (`Range` / `If-Range` → `206` / `416`). Only `GET` / `HEAD` are allowed (others get `405`). Returns `false` (sending nothing) if the file is missing, hidden/system, or has an unknown extension. Cache-Control is `public, max-age=3600`, or `public, max-age=31536000, immutable` when the URL has `?v=`. |
+| `bool TransmitFile(string path)` | **Smart file sender** for a file *your code* chose. Sets `Content-Type` from the extension, emits `ETag` / `Last-Modified` / `Accept-Ranges`, answers `304`, and supports resumable downloads (`Range` / `If-Range` → `206` / `416`). Only `GET` / `HEAD` are allowed (others get `405`). Returns `false` (sending nothing) if the file is missing, hidden/system, has an unknown extension, or its name starts with a dot. Cache-Control is `public, max-age=3600`, or `public, max-age=31536000, immutable` when the URL has `?v=`. |
 | `void TransmitFile(string path, long offset, long length)` | **Raw sender**: queues exactly that byte range (`length = -1` means to end of file); no headers, no conditional or range logic. Throws `FileNotFoundException` if missing. |
 
 If the handler has already set `ContentType` explicitly, `TransmitFile(path)` accepts any file type, keeps `Cache-Control` at `private` (or whatever the handler set) and skips the `405` check — use this for dynamic downloads such as generated reports. Validators and ranges still work for `GET` / `HEAD`.
@@ -130,7 +130,7 @@ if (StaticFiles.TryServe(ctx, opts)) return;
 ```
 
 **Built-in `StaticFiles` Security & Protocol Features:**
-* **Path Traversal Hardening:** Rejects `..`, backslashes (`\`), drive colons (`:`), NUL bytes (`%00`), control characters, trailing dots/spaces (which Windows NTFS silently strips), and hidden/system files. Verified against 13 path-traversal attack vectors in `ServerTests.cs`.
+* **Path Traversal Hardening:** Rejects `..`, backslashes (`\`), drive colons (`:`), NUL bytes (`%00`), control characters, trailing dots/spaces (which Windows NTFS silently strips), hidden/system files, and names starting with a dot (`.git`, `.env.json`) except `.well-known`. Verified against 13 path-traversal attack vectors in `ServerTests.cs`.
 * **Byte-Range Streaming (`206 Partial Content` / `416 Range Not Satisfiable`):** Supports video/audio scrubbing and resumable downloads (`Range: bytes=0-1023`, `If-Range`), streaming directly from disk in 64 KB chunks via `TransmitFile`.
 * **Per-Folder Policy:** Unlike `TransmitFile(path)`, `TryServe` honors `StaticFileOptions` (`MaxAge`, `MaxAgeOverride`, `VersionQueryKey`, `UseValidators`, `ServeUnknownFileTypes` / `DefaultContentType`, `PassThroughWhenMissing`). Missing files return `404` (or `false` with `PassThroughWhenMissing`), and requests outside the prefix return `false` so routing can continue.
 
