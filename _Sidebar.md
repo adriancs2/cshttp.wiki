@@ -7,6 +7,7 @@
 - [Tier 1: cshttp.core](1-cshttp-Wire-Engine)
 - [Tier 2: cshttp.web](2-cshttp-web-Toolkit)
 - [Tier 3: cshttp.server](3-cshttp-server-Engine)
+- [Connection Handling](connection-handling)
 - [Benchmark Report](4-Benchmark-Report)
 - [C# Web Architecture Reference](CSharp-Web-Architecture-Reference-for-cshttp)
 

@@ -12,6 +12,7 @@
 - [Tier 1 Complete Reference: cshttp.core — The RFC 9112 Wire Engine](1-cshttp-Wire-Engine)
 - [Tier 2 Deep Dive: cshttp.web — Content Toolkit & System.Web Drop-In](2-cshttp-web-Toolkit)
 - [Tier 3 Deep Dive: cshttp.server 1.0 — High-Concurrency Standalone Web Server](3-cshttp-server-Engine)
+- [How cshttp Handles Connections](connection-handling)
 - [Benchmark Reports: HTTP Listening Strategies That Shaped the Architecture of cshttp.server](4-Benchmark-Report)
 
 ## Section 2: 14 Days Tutorial
