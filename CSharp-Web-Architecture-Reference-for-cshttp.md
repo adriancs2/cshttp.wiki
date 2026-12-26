@@ -17,7 +17,7 @@ This reference defines the **Pageless Web Architecture** for building high-perfo
 
 ## Entry Point, Static Files & Routing (`Program.cs`)
 
-Every incoming request enters `OnRequest()`. Guard private folders, serve static files via `Response.TransmitFile`, restore user session state, and route via a `switch (path)`. Every feature uses **two routes**: a page handler (`/books`) and an API handler (`/bookapi`).
+Every incoming request enters `OnRequest()`. Put **all** public static files (shared and per-module `css/`, `js/`, `images/`) inside a single `/assets/` folder so static routing is **one single `if` check** instead of scanning a list of folders on every dynamic request. Then restore user session state and route via `switch (path)`. Every feature uses **two routes**: a page handler (`/books`) and an API handler (`/bookapi`).
 
 ```csharp
 using System;
@@ -27,8 +27,6 @@ using MyApp.RH;
 
 static class Program
 {
-    static readonly string[] StaticFolders = { "css", "js", "assets" };
-
     static void Main(string[] args)
     {
         WebApp.Options.MaxRequestBodySize = 10 * 1024 * 1024; // 10 MB upload cap
@@ -47,13 +45,11 @@ static class Program
             return;
         }
 
-        // 2. Static file handler (SafeCombine returns null if the path leaves its own folder)
-        string folder = Array.Find(StaticFolders, f => path.StartsWith("/" + f + "/"));
-        if (folder != null || path == "/favicon.ico")
+        // 2. Single static file branch: all public folders live under /assets/
+        //    (SafeCombine returns null if the path leaves the assets folder)
+        if (path.StartsWith("/assets/"))
         {
-            string filePath = folder != null
-                ? StaticFiles.SafeCombine(WebApp.MapPath("~/" + folder), path.Substring(folder.Length + 2))
-                : WebApp.MapPath("~/favicon.ico");
+            string filePath = StaticFiles.SafeCombine(WebApp.MapPath("~/assets"), path.Substring(8));
             bool hasVersion = !string.IsNullOrEmpty(Request.QueryString["v"]);
             Response.SetHeader("Cache-Control", hasVersion
                 ? "public, max-age=31536000, immutable"
@@ -72,9 +68,10 @@ static class Program
         switch (path)
         {
             case "/":
-            case "/home":    HomePage.HandleRequest();    return;
-            case "/books":   BookPage.HandleRequest();    return;
-            case "/bookapi": BookPageApi.HandleRequest(); return;
+            case "/home":        HomePage.HandleRequest();    return;
+            case "/books":       BookPage.HandleRequest();    return;
+            case "/bookapi":     BookPageApi.HandleRequest(); return;
+            case "/favicon.ico": Response.TransmitFile(WebApp.MapPath("~/assets/images/favicon.ico")); return;
         }
 
         // 5. Prefix routes for parameterized URLs (avoid query strings on page URLs)
@@ -86,7 +83,9 @@ static class Program
 }
 ```
 
-> **Checking the start of the URL is not enough.** `Request.Path` is already percent-decoded, so a request for `/js/..%2fapp_data/config.json` arrives as `/js/../app_data/config.json`: it passes the private-folder check and still starts with `/js/`. Always resolve static files against their own folder with `StaticFiles.SafeCombine()` (or serve them with `StaticFiles.TryServe()`), never against the application root. `TransmitFile()` sends whatever physical path it is given and does no containment check of its own.
+> **Why one `/assets/` folder instead of multiple static prefixes?** Grouping `assets/css/`, `assets/js/`, `assets/images/`, and module folders like `assets/acc/js/` or `assets/hostel/css/` under one `/assets/` prefix means every dynamic request does **1 prefix check** instead of N, creates one clear security boundary (public inside `assets/`, private everywhere else), and maps to a single `location /assets/` rule in Nginx or a CDN.
+
+> **Checking the start of the URL is not enough.** `Request.Path` is already percent-decoded, so a request for `/assets/..%2fapp_data/config.json` arrives as `/assets/../app_data/config.json`: it passes the private-folder check and still starts with `/assets/`. Always resolve static files against their own folder with `StaticFiles.SafeCombine()` (or serve them with `StaticFiles.TryServe()`), never against the application root. `TransmitFile()` sends whatever physical path it is given and does no containment check of its own.
 
 ---
 
@@ -126,8 +125,11 @@ static class Program
     BookPage.cs
     BookPageApi.cs            <-- API Handlers
     NotFoundPage.cs
-/css/ (site.css, books.css, components/book-picker.css)
-/js/  (site.js, books.js, components/book-picker.js)
+/assets/                      <-- Single public static root (1 if-check in OnRequest)
+    css/    (site.css, books.css, components/book-picker.css)
+    js/     (site.js, books.js, components/book-picker.js)
+    images/ (favicon.ico, logo.png)
+    acc/    (optional per-module subfolders: css/, js/, images/)
 /App_Data/uploads/            <-- Private uploaded files (never served directly)
 ```
 
@@ -241,8 +243,8 @@ public class HomePage
             Title = "Home",
             Description = "Welcome",
             BodyClass = "page-home",
-            ExtraHeaderText = StaticAsset.Css("/css/home.css"),
-            ExtraFooterText = StaticAsset.Script("/js/home.js")
+            ExtraHeaderText = StaticAsset.Css("/assets/css/home.css"),
+            ExtraFooterText = StaticAsset.Script("/assets/js/home.js")
         };
 
         var sb = new StringBuilder();
@@ -267,7 +269,7 @@ public static class StaticAsset
 {
     public static string Script(string path) => $"<script src='{path}?v={Version(path)}'></script>";
     public static string Css(string path) => $"<link rel='stylesheet' href='{path}?v={Version(path)}' />";
-    public static string Component(string name) => Css($"/css/components/{name}.css") + "\n" + Script($"/js/components/{name}.js");
+    public static string Component(string name) => Css($"/assets/css/components/{name}.css") + "\n" + Script($"/assets/js/components/{name}.js");
 
     static string Version(string path)
     {
@@ -296,9 +298,9 @@ public static class StaticAsset
 
 2. **Static Behavior in External Files**: All logic and event listeners live in external `.js` files loaded via `StaticAsset.Script()`.
 3. **File Scoping**:
-   * `site.js`: App-wide logic (must guard element lookups: `if (!el) return`).
-   * `/js/<page>.js`: Page-specific logic.
-   * `/js/components/<name>.js`: Reusable widgets (IIFE exposing constructor on `window`, receives data via `options`, DOM queries scoped to mount point, implements `destroy()`).
+   * `/assets/js/site.js`: App-wide logic (must guard element lookups: `if (!el) return`).
+   * `/assets/js/<page>.js`: Page-specific logic.
+   * `/assets/js/components/<name>.js`: Reusable widgets (IIFE exposing constructor on `window`, receives data via `options`, DOM queries scoped to mount point, implements `destroy()`).
 4. **Execution Timing**: Data islands precede script tags. Defer DOM execution to `document.addEventListener('DOMContentLoaded', ...)` inside the external file.
 5. **Print-Document Exception**: Routes whose primary output is a printable HTML document should be server-rendered as final static HTML and contain **no JavaScript at all**, avoiding timing/race issues in browser or headless Chromium printing.
 
@@ -306,9 +308,9 @@ public static class StaticAsset
 
 ## CSS Organization Rules
 
-1. **App-wide (`/css/site.css`)**: Shared layout, reset, colors, navbar/footer.
-2. **Page-specific (`/css/<page>.css`)**: Scoped under `BodyClass` (e.g., `.page-books .card { ... }`).
-3. **Component (`/css/components/<name>.css`)**: Scoped by component prefix (e.g., `.bookpicker-item`).
+1. **App-wide (`/assets/css/site.css`)**: Shared layout, reset, colors, navbar/footer.
+2. **Page-specific (`/assets/css/<page>.css`)**: Scoped under `BodyClass` (e.g., `.page-books .card { ... }`).
+3. **Component (`/assets/css/components/<name>.css`)**: Scoped by component prefix (e.g., `.bookpicker-item`).
 4. **Dynamic Styles**: Emit dynamic CSS values as custom properties in inline data islands (`<style>:root { --brand: #E0F3EF; }</style>`); keep rules in `.css` files.
 5. **Print-Document Exception**: For print/PDF-oriented HTML documents, prefer a **self-contained `<style>...</style>` block inside `<head>`** rather than external CSS fetches, making headless rendering deterministic. Keep normal interactive pages on versioned external CSS via `StaticAsset.Css()`.
 
@@ -503,7 +505,7 @@ OnRequest() (Program.cs)
   │
   ├──► Block private folders (/app_data, /bin, /obj -> 404)
   │
-  ├──► Static files (/css/, /js/, /assets/ -> StaticFiles.SafeCombine -> Response.TransmitFile + Cache-Control: public, immutable if ?v= else public, no-cache)
+  ├──► Static files (single check: /assets/ -> StaticFiles.SafeCombine -> Response.TransmitFile + Cache-Control: public, immutable if ?v= else public, no-cache)
   │
   ├──► AppSession.TryRestoreFromCookie() (ssid -> RAM; lsid -> DB rehydrate)
   │
